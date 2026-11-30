@@ -1727,6 +1727,8 @@ godot-gd-principal-a_simulacao_nao_comecou = La simulation n'a pas démarré : {
 godot-gd-principal-a_simulacao = La simulation { $p1 } : { $p2 }
 godot-gd-principal-nao_foi_possivel_gravar_a = Impossible d'enregistrer la réplication 0 : { $p1 }
 godot-gd-principal-replicacoes_concluidas_reproduzindo_a_replicacao = { $p1 } réplications terminées. Lecture de la réplication 0.
+godot-gd-principal-reproducao_carregando = Lecture ouverte avec le début de la trace ; le reste se charge en arrière-plan (prêt jusqu’à t = { $p1 }).
+godot-gd-principal-reproducao_completa = Lecture complète : toute la trace est chargée.
 godot-gd-principal-texto = { $p1 }...
 godot-gd-principal-cancelando = Annulation : { $p1 }...
 godot-gd-principal-simule_o_modelo_para_ver = Simulez le modèle pour voir les résultats (Tab ou le bouton Simuler).

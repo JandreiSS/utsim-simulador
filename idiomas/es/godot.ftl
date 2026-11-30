@@ -1724,6 +1724,8 @@ godot-gd-principal-a_simulacao_nao_comecou = La simulación no comenzó: { $p1 }
 godot-gd-principal-a_simulacao = La simulación { $p1 }: { $p2 }
 godot-gd-principal-nao_foi_possivel_gravar_a = No fue posible guardar la replicación 0: { $p1 }
 godot-gd-principal-replicacoes_concluidas_reproduzindo_a_replicacao = { $p1 } replicaciones concluidas. Reproduciendo la replicación 0.
+godot-gd-principal-reproducao_carregando = Reproducción abierta con el comienzo del registro; el resto se carga en segundo plano (listo hasta t = { $p1 }).
+godot-gd-principal-reproducao_completa = Reproducción completa: todo el registro se cargó.
 godot-gd-principal-texto = { $p1 }...
 godot-gd-principal-cancelando = Cancelando: { $p1 }...
 godot-gd-principal-simule_o_modelo_para_ver = Simule el modelo para ver los resultados (Tab o el botón Simular).

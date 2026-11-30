@@ -1559,6 +1559,8 @@ func step_event(direction: int) -> void:
 
 func _process(dt: float) -> void:
 	_poll_job()
+	if playback != null and playback.carregando():
+		_poll_loading()
 	if ui != null and ui.clock_tick(dt):
 		cena.apply(t, dt)
 		ui.flows_time(t)
@@ -1574,6 +1576,23 @@ func _process(dt: float) -> void:
 	if _perf_on and ui != null and _frames % 15 == 0:
 		ui.set_performance("%d qps | ponte %.2f ms | cena %.2f ms" % [
 			Engine.get_frames_per_second(), cena.last_bridge_us / 1000.0, cena.last_apply_us / 1000.0])
+
+
+## A long trace opens with its start and the rest loads on a thread of the bridge
+## (`Playback::staged`): the clock does not go past what is loaded, and the whole takes
+## the place of the start as soon as it is ready (the same frames, no new scene).
+var _loading_said := false
+func _poll_loading() -> void:
+	if playback.completar():
+		_loading_said = false
+		set_status(T("godot-gd-principal-reproducao_completa"))
+		return
+	var until: float = playback.carregado_ate()
+	if not _loading_said:
+		_loading_said = true
+		set_status(T("godot-gd-principal-reproducao_carregando", ["%.1f" % until]))
+	if t > until:
+		seek(until)
 
 
 ## Simular: a left click on an object of the 3D view opens its live results panel (the

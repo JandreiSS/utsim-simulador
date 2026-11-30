@@ -367,8 +367,8 @@ fn execute(task: Task, p: &Progress) -> Result<Outcome, String> {
                 (None, Some(m)) => m.replay(replication).map_err(text)?,
                 (None, None) => return Err("nada para reproduzir".into()),
             };
-            let pb = Playback::new(&replay, model.as_deref(), dir.as_deref(), skeletal);
-            Ok(Outcome::Playback(Box::new(pb.com_rastro(replay))))
+            let pb = Playback::staged(replay, model.as_deref(), dir.as_deref(), skeletal);
+            Ok(Outcome::Playback(Box::new(pb)))
         }
         Task::Run(model) => {
             let total = model.run.replications as usize;
@@ -386,8 +386,8 @@ fn execute(task: Task, p: &Progress) -> Result<Outcome, String> {
             let m = model.clone();
             let play = std::thread::spawn(move || {
                 let replay = m.replay(0).ok()?;
-                let pb = Playback::new(&replay, Some(&m), dir.as_deref(), skeletal);
-                Some(Box::new(pb.com_rastro(replay)))
+                let pb = Playback::staged(replay, Some(&m), dir.as_deref(), skeletal);
+                Some(Box::new(pb))
             });
             let total = model.run.replications as usize;
             let reports = model

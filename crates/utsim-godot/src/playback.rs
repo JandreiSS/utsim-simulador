@@ -11,6 +11,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use utsim_assets::Spec;
 use utsim_model::replay::Replay;
@@ -489,6 +490,10 @@ fn births(replay: &Replay) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
     (created, dropped)
 }
 
+/// Records of the start a long trace opens with ([`Playback::staged`]): two million records
+/// index in a fraction of a second.
+pub const START_RECORDS: usize = 2_000_000;
+
 /// Per replay block, the spans (`utilize`) in which the person runs a crane from the
 /// floor (`operator: Pendant` or `Radio`). The trace does not say which task a person
 /// works on: a span of a member of the crane's team counts when, as the crane starts to
@@ -754,6 +759,12 @@ pub fn team_lines(model: &Model, index_of: impl Fn(usize) -> Option<usize>) -> V
 
 /// A replay ready to be played in Godot.
 pub struct Playback {
+    /// Until when this playback answers as the whole trace: `+inf` once it holds the whole
+    /// ([`Playback::staged`]: the start of a long trace first, the whole on a thread).
+    loaded_until: f64,
+    /// The playback of the whole trace being built on a thread, while this one holds its
+    /// start; [`Playback::take_whole`] puts it in place.
+    pending: Option<Arc<Mutex<Option<Playback>>>>,
     pub scene: Scene,
     pub blocks: Vec<BlockView>,
     /// Replay block index to [`Playback::blocks`] index.
@@ -814,19 +825,100 @@ impl Playback {
         model_dir: Option<&Path>,
         skeletal_people: bool,
     ) -> Playback {
+        Self::build(replay, None, model, model_dir, skeletal_people)
+    }
+
+    /// The playback of `replay`, opened on demand: a long trace (more than twice
+    /// [`START_RECORDS`] records) opens with the scene of its start
+    /// ([`Scene::build_head`], a fraction of a second) and the playback of the whole is
+    /// built on a thread of its own; [`Playback::take_whole`] puts it in place (the
+    /// interface calls it every frame), and until then the playback goes up to
+    /// [`Playback::loaded_until`]. Both draw the same frames for the time the start
+    /// covers. A short trace is built whole, at once. Keeps the trace
+    /// ([`Playback::com_rastro`]).
+    pub fn staged(
+        replay: Replay,
+        model: Option<&Model>,
+        model_dir: Option<&Path>,
+        skeletal_people: bool,
+    ) -> Playback {
+        Self::staged_with(replay, model, model_dir, skeletal_people, START_RECORDS)
+    }
+
+    /// [`Playback::staged`] with the start of `start` records.
+    pub fn staged_with(
+        replay: Replay,
+        model: Option<&Model>,
+        model_dir: Option<&Path>,
+        skeletal_people: bool,
+        start: usize,
+    ) -> Playback {
+        if replay.records.len() <= start.saturating_mul(2) {
+            return Playback::new(&replay, model, model_dir, skeletal_people).com_rastro(replay);
+        }
+        let head = utsim_scene::compose::head(&replay, start);
+        let mut pb = Self::build(&head, Some(&replay), model, model_dir, skeletal_people);
+        pb.loaded_until = pb.scene.head_until(&replay, start);
+        let slot = Arc::new(Mutex::new(None));
+        let out = slot.clone();
+        let (model, dir) = (model.cloned(), model_dir.map(Path::to_path_buf));
+        std::thread::spawn(move || {
+            let whole = Playback::new(&replay, model.as_ref(), dir.as_deref(), skeletal_people)
+                .com_rastro(replay);
+            if let Ok(mut s) = out.lock() {
+                *s = Some(whole);
+            }
+        });
+        pb.pending = Some(slot);
+        pb.com_rastro(head)
+    }
+
+    /// Whether the playback of the whole trace is still being built
+    /// ([`Playback::staged`]).
+    pub fn loading(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// Until when the frames are those of the whole trace (`+inf` once whole).
+    pub fn loaded_until(&self) -> f64 {
+        self.loaded_until
+    }
+
+    /// Puts the playback of the whole trace in place when its thread finished, keeping
+    /// what the interface set (the clip durations); true when it did.
+    pub fn take_whole(&mut self) -> bool {
+        let Some(slot) = &self.pending else {
+            return false;
+        };
+        let Some(mut whole) = slot.lock().ok().and_then(|mut s| s.take()) else {
+            return false;
+        };
+        whole.durations = self.durations;
+        *self = whole;
+        true
+    }
+
+    fn build(
+        replay: &Replay,
+        whole: Option<&Replay>,
+        model: Option<&Model>,
+        model_dir: Option<&Path>,
+        skeletal_people: bool,
+    ) -> Playback {
         // The scene index, the items made and lost at each block and the crane operators
         // read the whole trace each: side by side on threads of their own.
         let (scene, (created, dropped), operando_ponte) = std::thread::scope(|s| {
             let births = s.spawn(|| births(replay));
             let spans =
                 s.spawn(|| model.map_or_else(Vec::new, |m| crane_operator_spans(m, replay)));
-            let scene = Scene::build(
-                replay,
-                &SceneOptions {
-                    model,
-                    ..SceneOptions::default()
-                },
-            );
+            let opts = SceneOptions {
+                model,
+                ..SceneOptions::default()
+            };
+            let scene = match whole {
+                Some(w) => Scene::build_head(replay, w, &opts),
+                None => Scene::build(replay, &opts),
+            };
             (
                 scene,
                 births
@@ -987,6 +1079,8 @@ impl Playback {
             }
         }
         Playback {
+            loaded_until: f64::INFINITY,
+            pending: None,
             scene,
             blocks,
             index_of,
@@ -2753,7 +2847,63 @@ mod tests {
                 pb.blocks.len(),
                 items_drawn / n as usize
             );
+            drop(pb);
+            let t0 = std::time::Instant::now();
+            let staged = Playback::staged(replay, Some(&model), None, false);
+            let open = t0.elapsed();
+            eprintln!(
+                "  abrir sob demanda: {open:?} ({}, pronto até t = {:.1} de {end:.1})",
+                if staged.loading() {
+                    "o começo do rastro"
+                } else {
+                    "o rastro todo"
+                },
+                staged.loaded_until()
+            );
         }
+    }
+
+    /// A long trace opens with its start; the frames are those of the whole until the
+    /// first record left out, and the whole takes its place when its thread finishes,
+    /// keeping the clip durations the interface set.
+    #[test]
+    fn a_long_trace_opens_with_its_start_and_the_whole_takes_its_place() {
+        use utsim_model::synthetic::{Shape, generate};
+        let model = generate(Shape::Line, 20, 400).unwrap();
+        let replay = model.replay(0).unwrap();
+        let whole = Playback::new(&replay, Some(&model), None, false);
+        let start = replay.records.len() / 4;
+        let mut pb = Playback::staged_with(replay.clone(), Some(&model), None, false, start);
+        assert!(pb.loading());
+        let until = pb.loaded_until();
+        assert!(until.is_finite() && until > 0.0);
+        assert_eq!(pb.blocks.len(), whole.blocks.len());
+        pb.set_clip_durations(&[2.0, 1.5]);
+        let same = |a: &Playback, b: &Playback, t: f64| {
+            let (fa, fb) = (a.frame(t), b.frame(t));
+            assert_eq!(fa.item_id, fb.item_id, "t={t}");
+            assert_eq!(fa.item_position, fb.item_position, "t={t}");
+            assert_eq!(fa.position, fb.position, "t={t}");
+        };
+        for k in 0..=40 {
+            same(&pb, &whole, until * 0.8 * k as f64 / 40.0);
+        }
+        let t0 = std::time::Instant::now();
+        while !pb.take_whole() {
+            assert!(t0.elapsed().as_secs() < 120, "o rastro todo não carregou");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!pb.loading());
+        assert_eq!(pb.loaded_until(), f64::INFINITY);
+        assert_eq!(&pb.durations[..2], &[2.0, 1.5]);
+        assert_eq!(pb.scene.timeline.record_count(), replay.records.len());
+        for k in 0..=40 {
+            same(&pb, &whole, replay.stop_time * k as f64 / 40.0);
+        }
+        // A short trace is built whole at once.
+        let short =
+            Playback::staged_with(replay.clone(), Some(&model), None, false, usize::MAX / 2);
+        assert!(!short.loading());
     }
 
     #[test]

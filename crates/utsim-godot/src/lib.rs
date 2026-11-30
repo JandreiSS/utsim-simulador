@@ -543,6 +543,28 @@ pub struct UtsimPlayback {
 
 #[godot_api]
 impl UtsimPlayback {
+    /// Whether the rest of a long trace is still loading (the playback opened with its
+    /// start); see `carregado_ate`.
+    #[func]
+    fn carregando(&self) -> bool {
+        self.core.as_ref().is_some_and(Playback::loading)
+    }
+
+    /// Until when the playback can go while the rest loads (`+inf` once whole).
+    #[func]
+    fn carregado_ate(&self) -> f64 {
+        self.core
+            .as_ref()
+            .map_or(f64::INFINITY, Playback::loaded_until)
+    }
+
+    /// Puts the whole trace in place when it finished loading; true when it did (call
+    /// every frame while `carregando`).
+    #[func]
+    fn completar(&mut self) -> bool {
+        self.core.as_mut().is_some_and(Playback::take_whole)
+    }
+
     /// Names of the person clips in clip-index order; a `ual2/` prefix marks the clips of
     /// the second file (`pessoa_operador_carga`). Index 6 (`IdleCarry`) is the arms layer; the
     /// last two are the driver's clips (`Driving_Loop`, `Sitting_Idle_Loop`).
