@@ -1348,7 +1348,9 @@ func simulate(reps: int) -> bool:
 	if job != null:
 		set_status(T("godot-gd-principal-aguarde", [job.what()]))
 		return false
-	var j: Object = model.start_run(reps)
+	# Replication 0 is recorded and its scene built beside the replications, in the same
+	# job: the playback is ready with the results.
+	var j: Object = model.start_run_and_play(reps, CenaUtsim.skeletal_available())
 	if j == null:
 		set_status(T("godot-gd-principal-a_simulacao_nao_comecou", [model.last_error()]))
 		return false
@@ -1366,9 +1368,14 @@ func _on_run(j: Object) -> void:
 		set_status(T("godot-gd-principal-a_simulacao", [T("godot-gd-foi-cancelada") if j.cancelled() else T("godot-gd-falhou"), j.error()]))
 		return
 	on_results(j.results())
-	# Replication 0 is recorded again and its scene built on a thread of the bridge: the
-	# window keeps drawing ("Carregando a reprodução...").
 	var reps: int = results.replications()
+	playback = j.playback()
+	if playback != null:
+		_show_playback()
+		set_status(T("godot-gd-principal-replicacoes_concluidas_reproduzindo_a_replicacao", [reps]))
+		return
+	# Without it (the recording failed beside the run): recorded again on a thread of the
+	# bridge, the window keeps drawing ("Carregando a reprodução...").
 	start_job(model.start_playback(0, CenaUtsim.skeletal_available()), func(pj):
 		if mode != "simular":
 			return  # back to Editar while it loaded

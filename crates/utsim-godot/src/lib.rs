@@ -245,6 +245,31 @@ impl UtsimModel {
         Some(job_object(Task::Run(m)))
     }
 
+    /// [`Self::start_run`] that also records replication 0 and builds its playback on a
+    /// thread beside the replications: take it with the job's `playback()` (`null` when it
+    /// could not be built; then `start_playback`).
+    #[func]
+    fn start_run_and_play(
+        &mut self,
+        replications: i64,
+        skeletal_people: bool,
+    ) -> Option<Gd<UtsimJob>> {
+        let mut model = self.model.clone()?;
+        if replications > 0 {
+            model.run.replications = replications.min(10_000) as u32;
+        }
+        let dir = self
+            .path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map(std::path::Path::to_path_buf);
+        Some(job_object(Task::RunAndPlay {
+            model,
+            dir,
+            skeletal: skeletal_people,
+        }))
+    }
+
     /// Compares the scenarios written in `text` (`[nome]` and `chave = valor` lines, the
     /// model as it is first) with common random numbers, keeping `measures` (empty: all).
     /// `null` on a bad text (see `last_error`).

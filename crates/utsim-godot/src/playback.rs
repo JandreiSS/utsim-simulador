@@ -454,6 +454,41 @@ pub const SIDE_START: f32 = 0.6;
 /// or radio (`utsim_model`'s `OPERATOR_CLEARANCE`).
 const CRANE_CLEARANCE: f64 = 1.0;
 
+/// Times of the items created at each block, and of those destroyed at the source that
+/// created them without moving (lost), by block.
+#[allow(clippy::type_complexity)]
+fn births(replay: &Replay) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
+    let n = replay.blocks.len();
+    let mut created = vec![Vec::new(); n];
+    let mut dropped = vec![Vec::new(); n];
+    // Items still at the block that created them: destroyed there, they were lost.
+    // The fast hasher: one lookup for each of the (millions of) moves of the trace.
+    let mut at_birth: utsim_scene::timeline::FxMap<u64, usize> = Default::default();
+    for r in &replay.records {
+        match r.event {
+            utsim_core::TraceEvent::Created { item, block } => {
+                if let Some(v) = created.get_mut(block) {
+                    v.push(r.t);
+                }
+                at_birth.insert(item, block);
+            }
+            utsim_core::TraceEvent::Moved { item, .. }
+            | utsim_core::TraceEvent::Packed { item, .. } => {
+                at_birth.remove(&item);
+            }
+            utsim_core::TraceEvent::Destroyed { item } => {
+                if let Some(b) = at_birth.remove(&item)
+                    && replay.blocks.get(b).is_some_and(|x| x.kind == "Source")
+                {
+                    dropped[b].push(r.t);
+                }
+            }
+            _ => {}
+        }
+    }
+    (created, dropped)
+}
+
 /// Per replay block, the spans (`utilize`) in which the person runs a crane from the
 /// floor (`operator: Pendant` or `Radio`). The trace does not say which task a person
 /// works on: a span of a member of the crane's team counts when, as the crane starts to
@@ -779,13 +814,29 @@ impl Playback {
         model_dir: Option<&Path>,
         skeletal_people: bool,
     ) -> Playback {
-        let scene = Scene::build(
-            replay,
-            &SceneOptions {
-                model,
-                ..SceneOptions::default()
-            },
-        );
+        // The scene index, the items made and lost at each block and the crane operators
+        // read the whole trace each: side by side on threads of their own.
+        let (scene, (created, dropped), operando_ponte) = std::thread::scope(|s| {
+            let births = s.spawn(|| births(replay));
+            let spans =
+                s.spawn(|| model.map_or_else(Vec::new, |m| crane_operator_spans(m, replay)));
+            let scene = Scene::build(
+                replay,
+                &SceneOptions {
+                    model,
+                    ..SceneOptions::default()
+                },
+            );
+            (
+                scene,
+                births
+                    .join()
+                    .unwrap_or_else(|e| std::panic::resume_unwind(e)),
+                spans
+                    .join()
+                    .unwrap_or_else(|e| std::panic::resume_unwind(e)),
+            )
+        });
         let static_scene = scene.static_scene();
         let n = replay.blocks.len();
         let ctx = Context {
@@ -924,33 +975,6 @@ impl Playback {
         let stations = (0..n)
             .filter(|&b| matches!(replay.blocks[b].kind.as_str(), "Processor" | "Combiner"))
             .collect();
-        let mut created = vec![Vec::new(); n];
-        let mut dropped = vec![Vec::new(); n];
-        // Items still at the block that created them: destroyed there, they were lost.
-        // The fast hasher: one lookup for each of the (millions of) moves of the trace.
-        let mut at_birth: utsim_scene::timeline::FxMap<u64, usize> = Default::default();
-        for r in &replay.records {
-            match r.event {
-                utsim_core::TraceEvent::Created { item, block } => {
-                    if let Some(v) = created.get_mut(block) {
-                        v.push(r.t);
-                    }
-                    at_birth.insert(item, block);
-                }
-                utsim_core::TraceEvent::Moved { item, .. }
-                | utsim_core::TraceEvent::Packed { item, .. } => {
-                    at_birth.remove(&item);
-                }
-                utsim_core::TraceEvent::Destroyed { item } => {
-                    if let Some(b) = at_birth.remove(&item)
-                        && replay.blocks.get(b).is_some_and(|x| x.kind == "Source")
-                    {
-                        dropped[b].push(r.t);
-                    }
-                }
-                _ => {}
-            }
-        }
         let links = model.map_or_else(Vec::new, |m| {
             team_lines(m, |b| index_of.get(b).copied().flatten())
         });
@@ -984,7 +1008,7 @@ impl Playback {
             tampos: Vec::new(),
             esperas: Vec::new(),
             pontes: Vec::new(),
-            operando_ponte: model.map_or_else(Vec::new, |m| crane_operator_spans(m, replay)),
+            operando_ponte,
             vivo: std::sync::OnceLock::new(),
             rastro: std::sync::Mutex::new(None),
         }

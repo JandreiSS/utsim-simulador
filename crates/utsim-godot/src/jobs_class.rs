@@ -45,7 +45,7 @@ pub fn variant_of_json(v: &Value) -> Variant {
 
 pub(crate) fn job_object(task: Task) -> Gd<UtsimJob> {
     let kind = match &task {
-        Task::Run(_) | Task::More { .. } => "replicacoes",
+        Task::Run(_) | Task::RunAndPlay { .. } | Task::More { .. } => "replicacoes",
         Task::Scenarios { .. } => "cenarios",
         Task::Optimize { .. } => "otimizacao",
         Task::Warmup { .. } => "aquecimento",
@@ -176,7 +176,7 @@ impl UtsimJob {
     #[func]
     fn results(&self) -> Option<Gd<UtsimResults>> {
         match &self.outcome {
-            Some(Ok(Outcome::Run(out))) => Some(results_object((**out).clone())),
+            Some(Ok(Outcome::Run(out, _))) => Some(results_object((**out).clone())),
             _ => None,
         }
     }
@@ -193,6 +193,15 @@ impl UtsimJob {
     /// The playback of a finished `reproducao` job (takes it: later calls give `null`).
     #[func]
     fn playback(&mut self) -> Option<Gd<crate::UtsimPlayback>> {
+        // The playback of replication 0 that came with a run (Simular).
+        if let Some(Ok(Outcome::Run(_, pb))) = &mut self.outcome {
+            return pb.take().map(|p| {
+                Gd::from_init_fn(|base| crate::UtsimPlayback {
+                    core: Some(*p),
+                    base,
+                })
+            });
+        }
         match self.outcome.take() {
             Some(Ok(Outcome::Playback(p))) => {
                 self.outcome = Some(Ok(Outcome::Data(Value::Null)));

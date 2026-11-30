@@ -38,6 +38,14 @@ pub const CANCELLED: &str = "cancelado";
 pub enum Task {
     /// `run.replications` replications (`Model::run_replications_with`).
     Run(Model),
+    /// [`Task::Run`] that also records replication 0 and builds its playback, on a thread
+    /// beside the replications (Simular: the playback is ready with the results, not
+    /// recorded again after them).
+    RunAndPlay {
+        model: Model,
+        dir: Option<PathBuf>,
+        skeletal: bool,
+    },
     /// `extra` replications after the ones of `base` (their own seeds), appended.
     More {
         base: Box<RunOutput>,
@@ -91,7 +99,7 @@ pub enum Task {
 impl Task {
     pub fn label(&self) -> &'static str {
         match self {
-            Task::Run(_) => tx("godot-jobs-rodando_replicacoes"),
+            Task::Run(_) | Task::RunAndPlay { .. } => tx("godot-jobs-rodando_replicacoes"),
             Task::More { .. } => tx("godot-jobs-rodando_mais_replicacoes"),
             Task::Scenarios { .. } => tx("godot-jobs-comparando_cenarios"),
             Task::Optimize { .. } => tx("godot-jobs-otimizando"),
@@ -108,9 +116,10 @@ impl Task {
     /// Replications (or points) it will run, 0 when unknown.
     fn total(&self) -> usize {
         match self {
-            Task::Run(m) | Task::Little(m) | Task::ShiftingBottleneck(m) => {
-                m.run.replications as usize
-            }
+            Task::Run(m)
+            | Task::RunAndPlay { model: m, .. }
+            | Task::Little(m)
+            | Task::ShiftingBottleneck(m) => m.run.replications as usize,
             Task::More { extra, .. } => *extra as usize,
             Task::Scenarios {
                 model, scenarios, ..
@@ -130,8 +139,9 @@ impl Task {
 
 /// What a finished job produced.
 pub enum Outcome {
-    /// Replications (also after [`Task::More`]).
-    Run(Box<RunOutput>),
+    /// Replications (also after [`Task::More`]); with [`Task::RunAndPlay`], the playback
+    /// of replication 0 when it could be built.
+    Run(Box<RunOutput>, Option<Box<Playback>>),
     /// Scenarios, optimisation and the output analyses, as JSON for the panel.
     Data(Value),
     Pert(Box<PertOutput>),
@@ -365,13 +375,35 @@ fn execute(task: Task, p: &Progress) -> Result<Outcome, String> {
             let reports = model
                 .run_replications_with(&|done| p.tick(done as usize, total))
                 .map_err(text)?;
-            Ok(Outcome::Run(Box::new(RunOutput::new(model, reports))))
+            Ok(Outcome::Run(Box::new(RunOutput::new(model, reports)), None))
+        }
+        Task::RunAndPlay {
+            model,
+            dir,
+            skeletal,
+        } => {
+            // A thread of its own, not scoped: a cancelled run does not wait for it.
+            let m = model.clone();
+            let play = std::thread::spawn(move || {
+                let replay = m.replay(0).ok()?;
+                let pb = Playback::new(&replay, Some(&m), dir.as_deref(), skeletal);
+                Some(Box::new(pb.com_rastro(replay)))
+            });
+            let total = model.run.replications as usize;
+            let reports = model
+                .run_replications_with(&|done| p.tick(done as usize, total))
+                .map_err(text)?;
+            if p.cancelled() {
+                return Err(CANCELLED.to_string());
+            }
+            let pb = play.join().ok().flatten();
+            Ok(Outcome::Run(Box::new(RunOutput::new(model, reports)), pb))
         }
         Task::More { base, extra } => {
             let from = base.reports.len() as u32;
             let more = run_range(&base.model, from, extra, &|d| p.tick(d, extra as usize))
                 .map_err(text)?;
-            Ok(Outcome::Run(Box::new(base.with_more(more))))
+            Ok(Outcome::Run(Box::new(base.with_more(more)), None))
         }
         Task::Scenarios {
             mut model,
@@ -466,7 +498,7 @@ mod tests {
 
     fn run_output(job: &mut Job) -> RunOutput {
         match job.wait() {
-            Ok(Outcome::Run(r)) => *r,
+            Ok(Outcome::Run(r, _)) => *r,
             Ok(_) => panic!("outro resultado"),
             Err(e) => panic!("{e}"),
         }
@@ -560,6 +592,57 @@ mod tests {
             skeletal: false,
         });
         assert!(none.wait().is_err());
+    }
+
+    /// Simular on a large line: the replications, then replication 0 recorded again and
+    /// its playback (before), against the playback built beside the replications (now).
+    /// `cargo test --release -p utsim-godot --lib -- --ignored simular_ --nocapture`
+    #[test]
+    #[ignore]
+    fn simular_with_the_playback_beside_the_run() {
+        use utsim_model::synthetic::{Shape, generate};
+        let mut m = generate(Shape::Line, 1000, 20000).unwrap();
+        m.run.replications = 4;
+        let t0 = std::time::Instant::now();
+        let mut job = Job::start(Task::Run(m.clone()));
+        let _ = run_output(&mut job);
+        let run = t0.elapsed();
+        let replay = m.replay(0).unwrap();
+        let _pb = Playback::new(&replay, Some(&m), None, false).com_rastro(replay);
+        let before = t0.elapsed();
+        drop(_pb);
+        let t0 = std::time::Instant::now();
+        let mut job = Job::start(Task::RunAndPlay {
+            model: m,
+            dir: None,
+            skeletal: false,
+        });
+        let Ok(Outcome::Run(_, Some(_pb))) = job.wait() else {
+            panic!("sem a reprodução");
+        };
+        let now = t0.elapsed();
+        eprintln!(
+            "Simular (4 replicações, linha de 1000 objetos): replicações {run:?}; até a reprodução: antes {before:?}, agora {now:?}"
+        );
+    }
+
+    /// The playback that comes with the run is the one of replication 0.
+    #[test]
+    fn a_run_and_play_job_brings_the_playback_of_replication_0() {
+        let m = example("mm1.ron");
+        let mut job = Job::start(Task::RunAndPlay {
+            model: m.clone(),
+            dir: None,
+            skeletal: false,
+        });
+        let Ok(Outcome::Run(out, Some(pb))) = job.wait() else {
+            panic!("sem a reprodução");
+        };
+        assert_eq!(out.reports.len(), m.run.replications as usize);
+        let here = Playback::new(&m.replay(0).unwrap(), Some(&m), None, false);
+        let t = m.run.stop_time / 2.0;
+        assert_eq!(pb.frame(t).item_id, here.frame(t).item_id);
+        assert!(pb.vivo().is_some());
     }
 
     #[test]
