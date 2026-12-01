@@ -28,13 +28,16 @@
 //! - [`forecast`]: the forecast ahead from the observed state (or a state file): R
 //!   replications to the horizon, bands, probability of the goals, limit crossings and
 //!   "what if" scenarios with common random numbers;
-//! - [`live`], [`panel`]: the live loop (with the forecast worker) and the dashboard routes.
+//! - [`live`], [`panel`]: the live loop (with the forecast worker) and the dashboard routes;
+//! - [`espelho`]: the live state of the plant for the 3D view (a file or a route), also
+//!   from a recording replayed at its own pace ([`twin::replay_paced`]).
 //!
 //! Nothing here writes to the plant. See the manual page "Gêmeo digital (modo sombra)".
 
 pub mod config;
 pub mod connect;
 pub mod drift;
+pub mod espelho;
 pub mod forecast;
 pub mod live;
 pub mod map;

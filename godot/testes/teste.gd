@@ -6,8 +6,9 @@
 ## exist), the model loads and validates, two replications run (also on a thread of the
 ## bridge, `UtsimJob`, giving the table of the results panel), the replay of replication
 ## 0 builds the 3D scene (library models, people, items) and is played from 0 to its end
-## in 400 steps. Prints the mean cost per frame (bridge and scene) and exits with 1 on
-## any failure.
+## in 400 steps. Then the mirror of the digital twin (`UtsimEspelho`) reads the contract
+## file the twin's tests write (`examples/gemeo/espelho-exemplo.json`). Prints the mean
+## cost per frame (bridge and scene) and exits with 1 on any failure.
 extends SceneTree
 
 var _failed := false
@@ -40,6 +41,7 @@ func _run() -> void:
 	print("boneco animado importado: %s" % CenaUtsim.skeletal_available())
 	for path in models:
 		_check(path)
+	_check_espelho()
 	print("Godot: %s" % ("FALHOU" if _failed else "tudo certo"))
 	quit(1 if _failed else 0)
 
@@ -149,3 +151,34 @@ func _check(path: String) -> void:
 		print("  camada Ambiental: %d nós, %d peças refugadas, %d instantes conferidos" % [
 			ca.amb.nodes().size(), refugo.size(), vistas])
 	cena.free()
+
+
+## The mirror of the digital twin: the bridge reads the file the twin writes, in its own
+## thread, and gives the situation and the real phase of each object.
+func _check_espelho() -> void:
+	if not ClassDB.class_exists(&"UtsimEspelho"):
+		_fail("a extensão não registrou UtsimEspelho")
+		return
+	var arquivo := ProjectSettings.globalize_path("res://").path_join(
+		"../examples/gemeo/espelho-exemplo.json").simplify_path()
+	var e: Object = ClassDB.instantiate(&"UtsimEspelho")
+	if not e.abrir(arquivo):
+		_fail("espelho: %s" % e.last_error())
+		return
+	var l: Dictionary = {}
+	for i in 100:
+		l = e.leitura()
+		if int(l.get("lidas", 0)) > 0:
+			break
+		OS.delay_msec(30)
+	e.fechar()
+	var objetos: Dictionary = l.get("objetos", {})
+	if l.get("situacao", "") != "encerrado" or not objetos.has("maquina") or not objetos.has("fila"):
+		_fail("espelho do exemplo (%s): %s" % [arquivo, l])
+		return
+	var m: Dictionary = objetos["maquina"]
+	if m["fase"] != "operando" or not (m["cor"] is Color) or float(m["saidas"]) <= 0.0:
+		_fail("espelho do exemplo, máquina: %s" % m)
+		return
+	print("espelho do gêmeo: %s, máquina %s, fila com %d" % [
+		l["situacao"], m["fase"], int(objetos["fila"]["conteudo"])])

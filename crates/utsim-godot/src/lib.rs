@@ -49,6 +49,8 @@ pub mod egui_input;
 pub mod egui_mesh;
 pub mod egui_widgets;
 mod ensino_class;
+pub mod espelho;
+mod espelho_class;
 pub mod extras;
 pub mod grid;
 pub mod indicadores;

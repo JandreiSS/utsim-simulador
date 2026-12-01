@@ -1,0 +1,48 @@
+{
+  "formato": 1,
+  "modelo": "linha",
+  "origem": "reproducao",
+  "tempo": 1200.0,
+  "hora_ms": 1796123999000,
+  "gerado_ms": 1796123999000,
+  "idade_ms": 0,
+  "fim": true,
+  "recebidas": 2551,
+  "conexoes": {},
+  "objetos": {
+    "chegada": {
+      "entradas": 0.0,
+      "saidas": 1218.0,
+      "atualizado": 1198.0
+    },
+    "fila": {
+      "conteudo": 5.0,
+      "entradas": 0.0,
+      "saidas": 0.0,
+      "atualizado": 1199.0
+    },
+    "maquina": {
+      "fase": "operando",
+      "estado": "processing",
+      "desde": 1126.0,
+      "conteudo": 1.0,
+      "entradas": 0.0,
+      "saidas": 1212.0,
+      "atualizado": 1199.0
+    }
+  },
+  "kpis": {
+    "chegada.vazao": 214.0,
+    "fila.wip": 4.22,
+    "maquina.quebra": 0.0,
+    "maquina.utilizacao": 0.88,
+    "maquina.vazao": 208.0,
+    "maquina.wip": 0.88
+  },
+  "janela": {
+    "indice": 3,
+    "inicio": 1000.0,
+    "fim": 1200.0
+  },
+  "alertas": 6
+}

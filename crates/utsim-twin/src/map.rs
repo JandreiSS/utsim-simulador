@@ -113,6 +113,16 @@ impl Mapper {
             .copied()
     }
 
+    /// The state name an observation of a state rule carries (after the JSON field), as
+    /// the key of a state table; `None` for other rules and bad readings.
+    pub fn state_name(&self, rule: usize, obs: &Observation) -> Option<String> {
+        let r = self.rules.get(rule)?;
+        if r.measure != Measure::State || obs.quality == Quality::Bad {
+            return None;
+        }
+        extract(r, &obs.value).map(|v| v.as_key())
+    }
+
     /// Applies rule `rule` to an observation.
     pub fn apply(&mut self, rule: usize, obs: &Observation) -> Result<Event, Skip> {
         let r = &self.rules[rule];

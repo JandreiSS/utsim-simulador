@@ -1,0 +1,9 @@
+{
+  "formato": 1,
+  "inicio_ms": 1796122800000,
+  "config": "// Gêmeo da linha.ron lendo a emulação OPC UA de linha_real.ron (`utsim emular`).\n// Só leitura: o gêmeo assina os nós, nunca escreve.\nTwin(\n    model: \"linha.ron\",\n    // O relógio é o tempo simulado da emulação (numa planta real: Wall(unit_seconds: 1.0)).\n    clock: Tag(source: \"clp\", tag: \"UTSim/linha/TempoSimulado\"),\n    sources: [\n        (name: \"clp\", kind: OpcUa(endpoint: \"opc.tcp://127.0.0.1:4840/\",\n                                  namespace: \"urn:utsim:emulacao\", interval_ms: 50)),\n    ],\n    tags: [\n        (source: \"clp\", tag: \"UTSim/linha/maquina/Saidas\",   object: \"maquina\", measure: Outputs),\n        (source: \"clp\", tag: \"UTSim/linha/maquina/Estado\",   object: \"maquina\", measure: State),\n        (source: \"clp\", tag: \"UTSim/linha/maquina/Conteudo\", object: \"maquina\", measure: Content),\n        (source: \"clp\", tag: \"UTSim/linha/fila/Conteudo\",    object: \"fila\",    measure: Content),\n        (source: \"clp\", tag: \"UTSim/linha/chegada/Saidas\",   object: \"chegada\", measure: Outputs),\n    ],\n    shadow: (window: 200.0, replications: 20, warmup: 400.0, samples_per_window: 20),\n    record: (anonymize_people: true, keep_days: 30),\n    // Previsão (com --previsao): a cada 500 unidades do gêmeo e sob pedido no painel,\n    // 20 replicações das próximas 400 unidades a partir do estado observado.\n    forecast: (\n        every: 500.0,\n        horizon: Time(400.0),\n        replications: 20,\n        targets: {\"producao\": AtLeast(380.0)},\n        limits: [(object: \"fila\", above: 10.0)],\n        watch: [\"fila\"],\n        scenarios: [(name: \"máquina mais rápida\", set: {\"maquina.process\": \"Exp(mean: 0.5)\"})],\n    ),\n)\n",
+  "modelo": "linha.ron",
+  "hash_modelo": "fnv64:e2662713c7aee2d9",
+  "anonimizado": true,
+  "retencao_dias": 30
+}

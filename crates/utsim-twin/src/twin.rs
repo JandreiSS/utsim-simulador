@@ -4,15 +4,19 @@
 //! recording gives the same report as the live session.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use utsim_model::{InitialState, Model};
 
 use utsim_dash::config::TimeUnit;
 
-use crate::config::{Counter, Measure, TwinConfig};
+use crate::config::{Counter, Measure, StateClass, TwinConfig};
 use crate::drift::{Alert, DriftMonitor, KpiStatus, Limits};
+use crate::espelho::{Espelho, FORMATO, Fase, JanelaEspelho, ObjetoEspelho, Origem};
 use crate::forecast::{self, Forecast, ForecastSettings, Snapshot};
+use crate::live::Shared;
 use crate::map::{Mapper, RuleStats, Skip};
 use crate::obs::{Observation, Quality, Value};
 use crate::record::{Anonymizer, Line, Recorder, Recording};
@@ -78,6 +82,13 @@ pub struct Twin {
     forecasts_queued: usize,
     /// Wall time of the last observation (the day file of a forecast line follows it).
     last_wall_ms: u64,
+    /// Last state name read per object (the mirror's phase and label).
+    state_names: BTreeMap<String, String>,
+    origem: Origem,
+    /// The session ended (`finish`, end of a replay).
+    ended: bool,
+    /// The recording's clock in a paced replay (absent: the wall clock).
+    clock_ms: Option<u64>,
 }
 
 /// The forecast of a twin: its settings and the next scheduled instant.
@@ -139,6 +150,10 @@ impl Twin {
             forecast_errors: Vec::new(),
             forecasts_queued: 0,
             last_wall_ms: 0,
+            state_names: BTreeMap::new(),
+            origem: Origem::AoVivo,
+            ended: false,
+            clock_ms: None,
         }
     }
 
@@ -341,6 +356,12 @@ impl Twin {
         }
         self.received += 1;
         self.last_wall_ms = self.last_wall_ms.max(obs.wall_ms);
+        if let Some(r) = obs.rule {
+            if let Some(name) = self.mapper.state_name(r, &obs) {
+                self.state_names
+                    .insert(self.cfg.tags[r].object.clone(), name);
+            }
+        }
         match obs.rule {
             Some(r) if r < self.cfg.tags.len() => match self.mapper.apply(r, &obs) {
                 Ok(e) => self.acc.apply(&e),
@@ -374,6 +395,7 @@ impl Twin {
     pub fn finish(&mut self, t: f64) {
         let t = t.max(self.acc.now());
         self.advance(t);
+        self.ended = true;
         if let Some(rec) = &mut self.recorder {
             let _ = rec.write(&Line::End { t }, crate::obs::now_ms());
             let _ = rec.flush();
@@ -409,6 +431,91 @@ impl Twin {
 
     pub fn record_errors(&self) -> u64 {
         self.record_errors
+    }
+
+    /// The live state of the plant for the 3D view ([`crate::espelho`]), without the
+    /// connections (the twin does not see them: [`Shared::espelho`] adds them).
+    pub fn espelho(&self) -> Espelho {
+        let now = self.now();
+        let wall = crate::obs::now_ms();
+        let clock = self.clock_ms.unwrap_or(wall);
+        let objetos = self
+            .acc
+            .objects_at(now)
+            .into_iter()
+            .map(|(k, o)| {
+                let name = self.state_names.get(&k);
+                let fase = o.estado.map(|c| Fase::de(c, name.map(String::as_str)));
+                let estado = match (o.estado, name) {
+                    (Some(c), Some(n)) if StateClass::of_name(n).is_none_or(|x| x == c) => {
+                        Some(n.clone())
+                    }
+                    _ => None,
+                };
+                let obj = ObjetoEspelho {
+                    fase,
+                    estado,
+                    desde: o.estado_desde,
+                    conteudo: o.conteudo,
+                    entradas: o.entradas,
+                    saidas: o.saidas,
+                    posicao: o.posicao,
+                    atualizado: o.atualizado,
+                };
+                (k, obj)
+            })
+            .collect();
+        let last = self.acc.closed().last();
+        let read = (self.last_wall_ms > 0).then_some(self.last_wall_ms);
+        Espelho {
+            formato: FORMATO,
+            modelo: self.model.name.clone(),
+            origem: self.origem,
+            tempo: now,
+            hora_ms: read,
+            gerado_ms: wall,
+            idade_ms: read.map(|r| clock.saturating_sub(r)),
+            fim: self.ended,
+            recebidas: self.received,
+            conexoes: BTreeMap::new(),
+            objetos,
+            kpis: last.map(|w| w.values.clone()).unwrap_or_default(),
+            janela: last.map(|w| JanelaEspelho {
+                indice: w.index,
+                inicio: w.start,
+                fim: w.end,
+            }),
+            alertas: self.drift.alerts().len(),
+        }
+    }
+
+    /// One line of a recording (see [`replay`]); `end` gets the time of its end line.
+    fn replay_line(&mut self, line: &Line, end: &mut Option<f64>) {
+        match line {
+            Line::Obs(o) => self.ingest(o.clone()),
+            Line::End { t } => *end = Some(*t),
+            Line::Forecast { t, on_request } => {
+                if self.forecast.is_some() {
+                    self.snapshot(*t, *on_request);
+                }
+            }
+        }
+    }
+
+    fn start_replay(&mut self) {
+        self.origem = Origem::Reproducao;
+        if let Some(p) = &mut self.forecast {
+            p.replaying = true;
+        }
+    }
+
+    fn end_replay(&mut self, end: Option<f64>) {
+        if let Some(t) = end {
+            self.advance(t);
+        }
+        self.ended = true;
+        // The end of the recording: its last reading is the newest there will be.
+        self.clock_ms = Some(self.last_wall_ms);
     }
 
     /// The report. With `with_state`, the observed state as an initial state too (it
@@ -467,22 +574,65 @@ impl Twin {
 /// `previsao` lines), not by the schedule, so the forecasts are the session's; compute
 /// them with [`Twin::run_forecasts`].
 pub fn replay(twin: &mut Twin, recording: &Recording) {
-    if let Some(p) = &mut twin.forecast {
-        p.replaying = true;
-    }
+    twin.start_replay();
     let mut end = None;
     for line in &recording.lines {
-        match line {
-            Line::Obs(o) => twin.ingest(o.clone()),
-            Line::End { t } => end = Some(*t),
-            Line::Forecast { t, on_request } => {
-                if twin.forecast.is_some() {
-                    twin.snapshot(*t, *on_request);
-                }
-            }
+        twin.replay_line(line, &mut end);
+    }
+    twin.end_replay(end);
+}
+
+/// Replays a recording at the pace it was recorded, `speed` times faster (by the wall
+/// clock of its observations, `ts`), through the lock of `shared`: the panel and the
+/// mirror follow it as they follow a live session, and the mirror's age is counted on
+/// the recording's clock. The results are those of [`replay`]. Stops early when `cancel`
+/// is set; returns the twin time reached.
+pub fn replay_paced(
+    shared: &Shared,
+    recording: &Recording,
+    speed: f64,
+    cancel: &AtomicBool,
+) -> f64 {
+    let lock = || shared.twin.lock().expect("twin lock");
+    lock().start_replay();
+    let speed = if speed.is_finite() && speed > 0.0 {
+        speed
+    } else {
+        1.0
+    };
+    let first = recording
+        .lines
+        .iter()
+        .find_map(|l| match l {
+            Line::Obs(o) => Some(o.wall_ms),
+            _ => None,
+        })
+        .unwrap_or(recording.header.inicio_ms);
+    let start = Instant::now();
+    let clock = || first + (start.elapsed().as_secs_f64() * 1000.0 * speed) as u64;
+    let mut end = None;
+    let mut mark = first;
+    'lines: for line in &recording.lines {
+        if let Line::Obs(o) = line {
+            mark = mark.max(o.wall_ms);
         }
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                break 'lines;
+            }
+            let now = clock();
+            if now >= mark {
+                break;
+            }
+            lock().clock_ms = Some(now);
+            let wait = ((mark - now) as f64 / speed).ceil() as u64;
+            std::thread::sleep(Duration::from_millis(wait.clamp(1, 50)));
+        }
+        let mut twin = lock();
+        twin.clock_ms = Some(clock().max(mark));
+        twin.replay_line(line, &mut end);
     }
-    if let Some(t) = end {
-        twin.advance(t);
-    }
+    let mut twin = lock();
+    twin.end_replay(end);
+    twin.now()
 }

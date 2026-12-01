@@ -11,6 +11,7 @@ Twin(
     tags: [
         (source: "clp", tag: "UTSim/linha/maquina/Saidas",   object: "maquina", measure: Outputs),
         (source: "clp", tag: "UTSim/linha/maquina/Estado",   object: "maquina", measure: State),
+        (source: "clp", tag: "UTSim/linha/maquina/Conteudo", object: "maquina", measure: Content),
         (source: "clp", tag: "UTSim/linha/fila/Conteudo",    object: "fila",    measure: Content),
         (source: "clp", tag: "UTSim/linha/chegada/Saidas",   object: "chegada", measure: Outputs),
     ],

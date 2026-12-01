@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use crate::config::ClockSpec;
 use crate::connect::{CHANNEL_CAPACITY, Connector, Health, Sink};
+use crate::espelho::{ConexaoEspelho, Espelho};
 use crate::forecast::{self, Snapshot};
 use crate::obs::{Quality, RawObservation, now_ms};
 use crate::twin::Twin;
@@ -47,6 +48,23 @@ impl Shared {
             .collect();
         v["conexoes"] = serde_json::Value::Object(health);
         v
+    }
+
+    /// The live state of the plant ([`crate::espelho`]) with the state of each connection.
+    pub fn espelho(&self) -> Espelho {
+        let mut e = self.twin.lock().expect("twin lock").espelho();
+        for (name, h) in &self.health {
+            let h = h.lock().expect("health lock");
+            e.conexoes.insert(
+                name.clone(),
+                ConexaoEspelho {
+                    conectada: h.conectado,
+                    recebidas: h.recebidas,
+                    erro: h.ultimo_erro.clone(),
+                },
+            );
+        }
+        e
     }
 }
 

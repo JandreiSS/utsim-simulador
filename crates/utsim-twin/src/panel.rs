@@ -9,6 +9,7 @@
 //! | `/api/gemeo` | the [`TwinReport`](crate::twin::TwinReport) plus the health of each connection |
 //! | `/api/gemeo/estado` | the same with the observed state as an initial state (slower) |
 //! | `/api/gemeo/estado.ron` | the observed state as an initial state file |
+//! | `/api/gemeo/espelho` | the live state of the plant for the 3D view ([`crate::espelho`]) |
 //! | `/api/gemeo/previsao` | the forecast status and the latest forecast |
 //! | `/api/gemeo/previsoes` | every forecast kept (at most [`MAX_FORECASTS`](crate::twin::MAX_FORECASTS)) |
 //! | `POST /api/gemeo/previsao` | asks for a forecast now (header `X-UTSim` required) |
@@ -47,6 +48,10 @@ impl Extra for TwinPanel {
             "/gemeo.css" => ("text/css; charset=utf-8", STYLE.as_bytes().to_vec()),
             "/api/gemeo" => (JSON, self.shared.json(false).to_string().into_bytes()),
             "/api/gemeo/estado" => (JSON, self.shared.json(true).to_string().into_bytes()),
+            "/api/gemeo/espelho" => (
+                JSON,
+                serde_json::to_vec(&self.shared.espelho()).unwrap_or_default(),
+            ),
             "/api/gemeo/estado.ron" => {
                 let (state, _) = self.shared.twin.lock().ok()?.initial_state();
                 ("text/plain; charset=utf-8", state.to_ron().into_bytes())

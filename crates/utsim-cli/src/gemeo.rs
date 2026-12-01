@@ -1,13 +1,15 @@
 //! `utsim gemeo`: the digital twin in shadow mode (only observes the plant), with
-//! recording and, with `--previsao`, the forecast ahead from the observed state; and
-//! `utsim gemeo reproduzir`, the replay of a recording without network.
+//! recording, the live state for the 3D view (`--espelho`) and, with `--previsao`, the
+//! forecast ahead from the observed state; and `utsim gemeo reproduzir`, the replay of a
+//! recording without network, instantly or at its own pace (`--velocidade`).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use utsim_dash::{Dashboard, Server, Study};
+use utsim_twin::espelho;
 use utsim_twin::live::{self, LiveOptions, Shared};
 use utsim_twin::panel::TwinPanel;
 use utsim_twin::record::{Recorder, Recording, SessionHeader};
@@ -43,6 +45,10 @@ pub struct Args {
     /// painel, R replicações a partir do estado observado até o horizonte
     #[arg(long)]
     previsao: bool,
+    /// Escreve o estado ao vivo da fábrica neste arquivo JSON a cada 200 ms (o espelho que
+    /// o UTSim 3D mostra)
+    #[arg(long, value_name = "ARQUIVO")]
+    espelho: Option<PathBuf>,
 }
 
 #[derive(clap::Subcommand)]
@@ -67,6 +73,17 @@ enum Action {
         /// sem previsões gravadas, faz uma no fim
         #[arg(long)]
         previsao: bool,
+        /// Passa a gravação no ritmo em que aconteceu, tantas vezes mais rápido (sem esta
+        /// opção, de uma vez)
+        #[arg(long, value_name = "VEZES")]
+        velocidade: Option<f64>,
+        /// Escreve o estado da fábrica neste arquivo JSON a cada 200 ms (o espelho que o
+        /// UTSim 3D mostra)
+        #[arg(long, value_name = "ARQUIVO")]
+        espelho: Option<PathBuf>,
+        /// Serve o painel em 127.0.0.1 nesta porta enquanto reproduz (com --velocidade)
+        #[arg(long, value_name = "PORTA")]
+        painel: Option<u16>,
     },
 }
 
@@ -189,9 +206,22 @@ pub fn run(a: Args) -> Result<(), String> {
         json,
         estado,
         previsao,
+        velocidade,
+        espelho,
+        painel,
     }) = a.action
     {
-        return reproduce(&gravacao, modelo, config, json, estado, previsao);
+        return reproduce(Reproduce {
+            path: gravacao,
+            model: modelo,
+            config,
+            json,
+            estado,
+            previsao,
+            velocidade,
+            espelho,
+            painel,
+        });
     }
     let model_path = a.model.expect("clap exige o modelo");
     let config_path = a.config.unwrap_or_else(|| default_config(&model_path));
@@ -240,32 +270,23 @@ pub fn run(a: Args) -> Result<(), String> {
         twin: Mutex::new(twin),
     });
     let _server = match a.painel {
-        Some(port) => {
-            let (cfg, origin) = match Dashboard::load_next_to(&model_path) {
-                Ok(c) => (c, "painel do modelo".to_string()),
-                Err(_) => (Dashboard::default(), "padrão automático".to_string()),
-            };
-            let study = Study::start(p.model.clone(), cfg, None, &origin)?;
-            let extra: Arc<dyn utsim_dash::server::Extra> = Arc::new(TwinPanel {
-                shared: shared.clone(),
-            });
-            let server = Server::start_with(study, port, Some(extra))
-                .map_err(|e| format!("não foi possível escutar na porta {port}: {e}"))?;
-            println!(
-                "Painel do gêmeo em {}gemeo (só este computador)",
-                server.url()
-            );
-            if a.previsao {
-                println!("Previsão em {}gemeo/previsao", server.url());
-            }
-            Some(server)
-        }
+        Some(port) => Some(serve_panel(
+            &shared,
+            &p.model,
+            &model_path,
+            port,
+            a.previsao,
+        )?),
         None => None,
     };
     println!(
         "Gêmeo em modo sombra (só leitura): {} conexão(ões); Ctrl+C encerra",
         shared.health.len()
     );
+    let mirror = a
+        .espelho
+        .as_deref()
+        .map(|path| Mirror::start(&shared, path));
     let end = live::run(
         &shared,
         started,
@@ -277,6 +298,9 @@ pub fn run(a: Args) -> Result<(), String> {
         },
     );
     eprintln!("Sessão encerrada no tempo {end:.1}");
+    if let Some(m) = mirror {
+        m.stop(&shared);
+    }
     let twin = shared.twin.lock().map_err(|_| "gêmeo indisponível")?;
     if twin.record_errors() > 0 {
         eprintln!(
@@ -287,15 +311,117 @@ pub fn run(a: Args) -> Result<(), String> {
     outputs(&twin, a.json.as_deref(), a.estado.as_deref())
 }
 
-fn reproduce(
-    path: &Path,
+/// Serves the model's dashboard with the twin's pages on `port`.
+fn serve_panel(
+    shared: &Arc<Shared>,
+    model: &utsim_model::Model,
+    model_path: &Path,
+    port: u16,
+    previsao: bool,
+) -> Result<Server, String> {
+    let (cfg, origin) = match Dashboard::load_next_to(model_path) {
+        Ok(c) => (c, "painel do modelo".to_string()),
+        Err(_) => (Dashboard::default(), "padrão automático".to_string()),
+    };
+    let study = Study::start(model.clone(), cfg, None, &origin)?;
+    let extra: Arc<dyn utsim_dash::server::Extra> = Arc::new(TwinPanel {
+        shared: shared.clone(),
+    });
+    let server = Server::start_with(study, port, Some(extra))
+        .map_err(|e| format!("não foi possível escutar na porta {port}: {e}"))?;
+    println!(
+        "Painel do gêmeo em {}gemeo (só este computador)",
+        server.url()
+    );
+    if previsao {
+        println!("Previsão em {}gemeo/previsao", server.url());
+    }
+    Ok(server)
+}
+
+/// The mirror file (`--espelho`): rewritten every 200 ms while the session runs, and a
+/// last time when it ends (with `fim`).
+struct Mirror {
+    path: PathBuf,
+    stop: Arc<AtomicBool>,
+    handle: std::thread::JoinHandle<()>,
+}
+
+impl Mirror {
+    fn start(shared: &Arc<Shared>, path: &Path) -> Mirror {
+        let stop = Arc::new(AtomicBool::new(false));
+        println!("Estado ao vivo (espelho) em {}", path.display());
+        Mirror {
+            path: path.to_path_buf(),
+            handle: espelho::escrever_periodicamente(
+                shared.clone(),
+                path.to_path_buf(),
+                stop.clone(),
+            ),
+            stop,
+        }
+    }
+
+    fn stop(self, shared: &Shared) {
+        self.stop.store(true, Ordering::Relaxed);
+        let _ = self.handle.join();
+        if let Err(e) = espelho::escrever(&self.path, &shared.espelho()) {
+            eprintln!("aviso: {}: {e}", self.path.display());
+        }
+    }
+}
+
+/// The model a recording names: as written, else next to the recordings folder (a
+/// relative path is relative to where the session was started, which a recording copied
+/// elsewhere, like the examples, no longer has).
+fn recorded_model(rec: &Recording) -> PathBuf {
+    let p = PathBuf::from(&rec.header.modelo);
+    if p.is_absolute() || p.is_file() {
+        return p;
+    }
+    rec.session
+        .ancestors()
+        .skip(1)
+        .take(2)
+        .map(|d| d.join(&p))
+        .find(|c| c.is_file())
+        .unwrap_or(p)
+}
+
+/// `utsim gemeo reproduzir`.
+struct Reproduce {
+    path: PathBuf,
     model: Option<PathBuf>,
     config: Option<PathBuf>,
     json: Option<PathBuf>,
     estado: Option<PathBuf>,
     previsao: bool,
-) -> Result<(), String> {
-    let rec = Recording::open(path)?;
+    velocidade: Option<f64>,
+    espelho: Option<PathBuf>,
+    painel: Option<u16>,
+}
+
+fn reproduce(r: Reproduce) -> Result<(), String> {
+    let Reproduce {
+        path,
+        model,
+        config,
+        json,
+        estado,
+        previsao,
+        velocidade,
+        espelho,
+        painel,
+    } = r;
+    if let Some(v) = velocidade {
+        if !(v.is_finite() && v > 0.0) {
+            return Err(format!("--velocidade {v}: use um número maior que zero"));
+        }
+    }
+    if painel.is_some() && velocidade.is_none() {
+        return Err("--painel na reprodução precisa de --velocidade (de uma vez, a sessão termina antes de o painel abrir)".into());
+    }
+    let rec = Recording::open(&path)?;
     let (config_text, config_dir) = match &config {
         Some(c) => (
             std::fs::read_to_string(c).map_err(|e| format!("{}: {e}", c.display()))?,
@@ -308,7 +434,7 @@ fn reproduce(
             "aviso: o arquivo do gêmeo difere do gravado; as regras são achadas pela posição"
         );
     }
-    let model_path = model.unwrap_or_else(|| PathBuf::from(&rec.header.modelo));
+    let model_path = model.unwrap_or_else(|| recorded_model(&rec));
     let p = utsim_twin::prepare_text(&config_text, config_dir.as_deref(), Some(&model_path))?;
     if model_hash(&p.model_text) != rec.header.hash_modelo {
         eprintln!(
@@ -317,16 +443,51 @@ fn reproduce(
         );
     }
     eprintln!(
-        "Reproduzindo {} ({} linhas), sem rede",
+        "Reproduzindo {} ({} linhas), sem rede{}",
         rec.session.display(),
-        rec.lines.len()
+        rec.lines.len(),
+        match velocidade {
+            Some(v) => format!(", {v}× mais rápido que a sessão (Ctrl+C encerra)"),
+            None => String::new(),
+        }
     );
     let sim = simulate(&p)?;
-    let mut twin = Twin::new(p.model, p.config, sim);
+    let mut twin = Twin::new(p.model.clone(), p.config, sim);
     if previsao {
         enable_forecast(&mut twin, &model_path);
     }
-    utsim_twin::replay(&mut twin, &rec);
+    let shared = Arc::new(Shared {
+        twin: Mutex::new(twin),
+        health: Vec::new(),
+    });
+    match velocidade {
+        Some(v) => {
+            let _server = match painel {
+                Some(port) => Some(serve_panel(&shared, &p.model, &model_path, port, previsao)?),
+                None => None,
+            };
+            let mirror = espelho.as_deref().map(|path| Mirror::start(&shared, path));
+            let cancel = Arc::new(AtomicBool::new(false));
+            live::cancel_on_ctrl_c(cancel.clone());
+            let end = utsim_twin::twin::replay_paced(&shared, &rec, v, &cancel);
+            eprintln!("Reprodução encerrada no tempo {end:.1}");
+            if let Some(m) = mirror {
+                m.stop(&shared);
+            }
+        }
+        None => {
+            {
+                let mut twin = shared.twin.lock().map_err(|_| "gêmeo indisponível")?;
+                utsim_twin::replay(&mut twin, &rec);
+            }
+            if let Some(path) = &espelho {
+                espelho::escrever(path, &shared.espelho())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                eprintln!("Estado no fim da gravação (espelho) em {}", path.display());
+            }
+        }
+    }
+    let mut twin = shared.twin.lock().map_err(|_| "gêmeo indisponível")?;
     if previsao {
         let recorded = rec
             .lines

@@ -62,6 +62,13 @@ fn twin_page_and_api_on_the_dashboard() {
     assert!(v["estado_inicial"]["clock"].as_f64().unwrap() >= 1_000.0);
     let (_, body) = get(port, "/api/gemeo/estado.ron", &host);
     assert!(body.starts_with("InitialState("), "{body}");
+    // The live state for the 3D view.
+    let (head, body) = get(port, "/api/gemeo/espelho", &host);
+    assert!(head.contains("application/json"), "{head}");
+    let e: utsim_twin::espelho::Espelho = serde_json::from_str(&body).unwrap();
+    assert_eq!(e.formato, utsim_twin::espelho::FORMATO);
+    assert!(e.objetos["maquina"].fase.is_some());
+    assert!(e.objetos["fila"].conteudo.is_some());
 
     // The dashboard's own routes still work, and only the local host is served.
     let (head, _) = get(port, "/", &host);
