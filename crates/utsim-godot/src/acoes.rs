@@ -87,6 +87,11 @@ pub enum Passo {
     /// Pauses and jumps (without crossfade) to this instant.
     IrPara(f64),
     Reproduzir,
+    /// Executar: in Editar, runs the replications and plays the first one; in Simular,
+    /// plays or pauses.
+    Executar,
+    /// Pauses at the next (1) or the previous (-1) event.
+    Evento(i64),
     /// The clock's time jumped: show it.
     Relogio,
     FluxosTempo,
@@ -290,6 +295,11 @@ impl Passo {
                 "ir_para"
             }
             Reproduzir => "reproduzir",
+            Executar => "executar",
+            Evento(n) => {
+                a.n = *n;
+                "evento"
+            }
             Relogio => "relogio",
             FluxosTempo => "fluxos_tempo",
             CancelarTrabalho => "cancelar_trabalho",
@@ -522,6 +532,9 @@ pub fn rotear(what: &str, st: &Estado) -> Vec<Passo> {
         },
         "cancelar" => CancelarTrabalho,
         "relogio" => Relogio,
+        "executar" => Executar,
+        "enquadrar" => Enquadrar,
+        "desempenho" => Desempenho,
         _ => return Vec::new(),
     };
     vec![p]
@@ -631,6 +644,13 @@ pub fn rotear_tecla(what: &str, st: &Estado) -> Vec<Passo> {
         "enquadrar" => Enquadrar,
         "andar" => Andar,
         "reproduzir" => Reproduzir,
+        "executar" => Executar,
+        "parar" => Modo("editar".into()),
+        "reiniciar" => IrPara(0.0),
+        "evento" => match int(arg) {
+            Some(n) if n != 0 => Evento(n.signum()),
+            _ => return Vec::new(),
+        },
         "excluir" => Excluir,
         "cancelar" => CancelarEditor,
         "painel_vivo_fechar" => FecharPainelVivo,
@@ -833,6 +853,28 @@ mod tests {
     fn the_keys() {
         let s = st();
         assert_eq!(rotear_tecla("modo:alternar", &s), vec![AlternarModo]);
+        // The keys of the run: F5, Shift+F5, F6, F10 and Shift+F10.
+        assert_eq!(rotear_tecla("executar", &s), vec![Executar]);
+        assert_eq!(rotear_tecla("parar", &s), vec![Modo("editar".into())]);
+        assert_eq!(rotear_tecla("reiniciar", &s), vec![IrPara(0.0)]);
+        assert_eq!(rotear_tecla("evento:1", &s), vec![Evento(1)]);
+        assert_eq!(rotear_tecla("evento:-1", &s), vec![Evento(-1)]);
+        assert!(rotear_tecla("evento:x", &s).is_empty());
+        // The toolbar and the menus.
+        assert_eq!(rotear("executar", &s), vec![Executar]);
+        assert_eq!(rotear("enquadrar", &s), vec![Enquadrar]);
+        assert_eq!(rotear("desempenho", &s), vec![Desempenho]);
+        assert_eq!(Executar.campos().0, "executar");
+        assert_eq!(
+            Evento(-1).campos(),
+            (
+                "evento",
+                Args {
+                    n: -1,
+                    ..Args::default()
+                }
+            )
+        );
         assert_eq!(rotear_tecla("mover:-1:0", &s), vec![Mover(-1, 0)]);
         assert_eq!(rotear_tecla("girar:-90", &s), vec![Girar(-90)]);
         assert!(rotear_tecla("girar:x", &s).is_empty());

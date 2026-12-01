@@ -1,27 +1,26 @@
-//! The status bar and the playback bar of the Godot interface, in egui (pure: no Godot
-//! types, unit tested).
+//! The status bar and the timeline of the Godot interface, in egui (pure: no Godot types,
+//! unit tested).
 //!
 //! The status bar runs along the bottom of the window: the status line (cut with "…" and
 //! the whole text in the tooltip when it does not fit), and, while a job runs on the
-//! bridge's thread, its progress and "Cancelar". The playback bar (Simular) floats over the
-//! 3D view just above it: ◀ evento, Reproduzir/Pausar, evento ▶, the speed, the timeline
-//! and `t = … / …`.
+//! bridge's thread, its progress and "Cancelar". The timeline (Simular) floats over the 3D
+//! view just above it: a line to click or drag to an instant. The buttons of the run
+//! (Executar, Pausar, the steps, the speed) and the clock are in the toolbar
+//! ([`crate::ui_bar`]), which reads the same [`PlayView`].
 //!
-//! Actions: `cancelar`, `evento:-1`, `evento:1`, `reproduzir`, `velocidade:2`,
-//! `tempo:<s>`. Names: `Status`, `Progresso`, `Botao_Cancelar`, `Reproducao_Anterior`,
-//! `Reproducao_Play`, `Reproducao_Proximo`, `Reproducao_Velocidade` (as the Godot nodes),
-//! `Reproducao_Tempo` (the timeline) and `Reproducao_T` (the time).
+//! Actions: `cancelar`, `tempo:<s>`. Names: `Status`, `Progresso`, `Botao_Cancelar`,
+//! `BarraReproducao` (the timeline's frame) and `Reproducao_Tempo` (the line).
 
 use egui::{Align, Layout, Rect, RichText, Sense, Stroke, Ui, UiBuilder, Vec2};
 use utsim_ui_tema::{colors, sizes};
 
 use crate::egui_widgets::Registry;
-use crate::ui_props::{named, named_list};
+use crate::ui_props::named;
 
 /// Height of the status bar, in points (the Godot bar had the same).
 pub const STATUS_HEIGHT: f32 = 40.0;
-/// The playback bar: its height and its gap to the status bar.
-pub const PLAY_HEIGHT: f32 = 46.0;
+/// The timeline: its height and its gap to the status bar.
+pub const PLAY_HEIGHT: f32 = 30.0;
 pub const PLAY_GAP: f32 = 6.0;
 /// The playback speeds.
 pub const SPEEDS: [f64; 9] = [0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0];
@@ -36,7 +35,7 @@ pub struct StatusView {
     pub percent: bool,
 }
 
-/// What the playback bar shows (Simular).
+/// The run being played: what the toolbar's controls and the timeline show (Simular).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayView {
     pub visible: bool,
@@ -123,7 +122,7 @@ pub fn show_status(ui: &mut Ui, v: &StatusView, reg: &mut Registry, out: &mut Ve
         });
 }
 
-/// Draws the playback bar in `rect` (points).
+/// Draws the timeline in `rect` (points).
 pub fn show_playback(
     ui: &mut Ui,
     rect: Rect,
@@ -140,96 +139,25 @@ pub fn show_playback(
     );
     let r = ui.allocate_rect(rect, Sense::hover());
     named(ui, reg, "BarraReproducao", &r, "");
-    let inner = rect.shrink2(Vec2::new(8.0, 6.0));
+    let inner = rect.shrink2(Vec2::new(10.0, 4.0));
     let mut ui = ui.new_child(
         UiBuilder::new()
             .max_rect(inner)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    ui.spacing_mut().item_spacing.x = 6.0;
-    let mut button = |ui: &mut Ui, name: &str, text: &str, tip: &str, w: f32| -> bool {
-        let r = ui
-            .add(egui::Button::new(text).min_size(Vec2::new(w, 30.0)))
-            .on_hover_text(tip);
-        named(ui, reg, name, &r, text);
-        r.clicked()
-    };
-    if button(
-        &mut ui,
-        "Reproducao_Anterior",
-        "◀ evento",
-        "Evento anterior",
-        0.0,
-    ) {
-        out.push("evento:-1".into());
-    }
-    let play = if v.playing { "Pausar" } else { "Reproduzir" };
-    if button(
-        &mut ui,
-        "Reproducao_Play",
-        play,
-        "Reproduzir ou pausar (espaço)",
-        110.0,
-    ) {
-        out.push("reproduzir".into());
-    }
-    if button(
-        &mut ui,
-        "Reproducao_Proximo",
-        "evento ▶",
-        "Próximo evento",
-        0.0,
-    ) {
-        out.push("evento:1".into());
-    }
-    let shown = speed_label(v.speed);
-    let mut pick = reg
-        .take_request("Reproducao_Velocidade")
-        .and_then(|item| SPEEDS.iter().copied().find(|s| speed_label(*s) == item));
-    let r = egui::ComboBox::from_id_salt("utsim_reproducao_velocidade")
-        .selected_text(&shown)
-        .width(72.0)
-        .show_ui(&mut ui, |ui| {
-            for s in SPEEDS {
-                if ui
-                    .selectable_label((s - v.speed).abs() < 1e-9, speed_label(s))
-                    .clicked()
-                {
-                    pick = Some(s);
-                }
-            }
-        });
-    let resp = r.response.on_hover_text("Velocidade da reprodução");
-    named_list(
-        &ui,
-        reg,
-        "Reproducao_Velocidade",
-        &resp,
-        &shown,
-        SPEEDS.iter().map(|s| speed_label(*s)).collect(),
-    );
-    if let Some(s) = pick {
-        out.push(format!("velocidade:{s}"));
-    }
-    let time = format!("t = {:.2} / {:.2}", v.t, v.end);
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let r = ui.add_sized(
-            [170.0, 30.0],
-            egui::Label::new(RichText::new(&time).color(colors::TEXT)),
-        );
-        named(ui, reg, "Reproducao_T", &r, &time);
-        let mut t = v.t;
-        ui.spacing_mut().slider_width = (ui.available_width() - 8.0).max(60.0);
-        let r = ui.add(
+    let mut t = v.t;
+    ui.spacing_mut().slider_width = (ui.available_width() - 4.0).max(60.0);
+    let r = ui
+        .add(
             egui::Slider::new(&mut t, 0.0..=v.end.max(1e-9))
                 .show_value(false)
                 .trailing_fill(true),
-        );
-        named(ui, reg, "Reproducao_Tempo", &r, &format!("{:.2}", v.t));
-        if r.changed() {
-            out.push(format!("tempo:{t}"));
-        }
-    });
+        )
+        .on_hover_text(crate::texto::tx("godot-ui-bar-linha_do_tempo_dica"));
+    named(&ui, reg, "Reproducao_Tempo", &r, &format!("{:.2}", v.t));
+    if r.changed() {
+        out.push(format!("tempo:{t}"));
+    }
 }
 
 #[cfg(test)]
@@ -335,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn the_playback_bar_plays_steps_and_seeks() {
+    fn the_timeline_seeks() {
         let ctx = Context::default();
         utsim_ui_tema::install(&ctx);
         let mut reg = Registry::default();
@@ -348,20 +276,7 @@ mod tests {
             speed: 1.0,
         };
         run(&ctx, &mut reg, &s, &p, vec![], 0.0);
-        assert_eq!(reg.get("Reproducao_T").unwrap().text, "t = 10.00 / 100.00");
-        assert_eq!(reg.get("Reproducao_Play").unwrap().text, "Reproduzir");
-        assert_eq!(
-            click(&ctx, &mut reg, &s, &p, "Reproducao_Play"),
-            vec!["reproduzir".to_owned()]
-        );
-        assert_eq!(
-            click(&ctx, &mut reg, &s, &p, "Reproducao_Proximo"),
-            vec!["evento:1".to_owned()]
-        );
-        assert_eq!(
-            click(&ctx, &mut reg, &s, &p, "Reproducao_Anterior"),
-            vec!["evento:-1".to_owned()]
-        );
+        assert_eq!(reg.get("Reproducao_Tempo").unwrap().text, "10.00");
         let out = click(&ctx, &mut reg, &s, &p, "Reproducao_Tempo");
         let t: f64 = out
             .iter()
@@ -369,16 +284,11 @@ mod tests {
             .and_then(|x| x.parse().ok())
             .unwrap_or_else(|| panic!("{out:?}"));
         assert!((t - 50.0).abs() < 5.0, "o meio da linha do tempo: {t}");
-        assert!(reg.request("Reproducao_Velocidade", "10x"));
-        assert_eq!(
-            run(&ctx, &mut reg, &s, &p, vec![], 3.0),
-            vec!["velocidade:10".to_owned()]
-        );
-        // Everything inside the window, nothing overlapping the time.
-        let time = reg.get("Reproducao_T").unwrap().rect;
+        // The line takes the whole bar, inside the window.
+        let bar = reg.get("BarraReproducao").unwrap().rect;
         let line = reg.get("Reproducao_Tempo").unwrap().rect;
-        assert!(line.max.x <= time.min.x + 0.5, "{line:?} {time:?}");
-        assert!(time.max.x <= 1270.5);
+        assert!(line.width() > bar.width() - 30.0, "{line:?} {bar:?}");
+        assert!(line.max.x <= 1270.5);
     }
 
     #[test]

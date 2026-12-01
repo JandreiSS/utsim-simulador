@@ -1,17 +1,22 @@
-//! The top bar of the Godot interface, in egui (pure egui: no Godot types, unit tested).
+//! The top of the Godot interface, in egui (pure egui: no Godot types, unit tested): the
+//! menu line and, under it, the toolbar.
 //!
-//! Groups, left to right: the brand, *arquivo* (Novo, Abrir, Salvar, Salvar como),
-//! *editar* (Desfazer, Refazer, Organizar), *modos* (Editar | Simular and the editing tools
-//! as segmented toggles), *vista* (the grid and the shortcuts) and *análise* (Resultados,
-//! PERT/CPM and its variants); the model name on the right. When the window is too narrow,
-//! whole groups move to the "Mais" menu, least used first ([`fit`]), so nothing is cut.
+//! The menu line has the brand, the menus *Arquivo*, *Editar*, *Exibir*, *Simulação*,
+//! *Análise* and *Ajuda* (every command, with its shortcut) and the model name on the right.
+//! The toolbar has what is used all the time: the file and undo buttons, the modes (Editar |
+//! Simular), the editing tools as segmented toggles (only in Editar), the simulation
+//! controls (Executar in Editar; Reiniciar, the steps, Executar or Pausar, Parar, the speed
+//! and the clock in Simular) and the analyses. When the window is too narrow, the groups a
+//! menu also has leave the toolbar, least used first ([`fit`]), so nothing is cut.
 //!
-//! The bar changes nothing itself: it reads a [`BarState`] (set by the main scene) and
-//! returns actions (`"novo"`, `"modo:simular"`, `"ferramenta:ligar"`...) that the main scene
-//! runs as the old buttons did. Every widget keeps the name of the Godot node it replaced
-//! (`Modo_Editar`, `Botao_Novo`...), recorded in the [`Registry`].
+//! The bar changes nothing itself: it reads a [`BarState`] and the [`PlayView`] (set by the
+//! main scene and the clock) and returns actions (`"novo"`, `"modo:simular"`,
+//! `"ferramenta:ligar"`, `"executar"`, `"reproduzir"`, `"tempo:0"`...) that the main scene
+//! and the clock run. Every widget keeps a stable name (`Modo_Editar`, `Botao_Novo`,
+//! `Reproducao_Play`...), recorded in the [`Registry`]: the scripts click by it.
 
 use crate::texto::tx;
+use crate::ui_bottom::{PlayView, SPEEDS, speed_label};
 use egui::{Align, ComboBox, Frame, Layout, Margin, RichText, Stroke, Ui};
 use utsim_ui_tema::{colors, sizes, widgets};
 
@@ -20,8 +25,8 @@ use crate::egui_widgets::Registry;
 /// Snapping steps of the grid, in metres.
 pub const STEPS: [f64; 5] = [0.25, 0.5, 1.0, 2.0, 5.0];
 
-/// Width kept for the model name, at least.
-const TITLE_MIN: f32 = 120.0;
+/// Height of the menu line, in points.
+pub const MENU_HEIGHT: f32 = 30.0;
 
 /// What the bar shows (the main scene's state).
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +47,8 @@ pub struct BarState {
     pub links_hidden: Vec<String>,
 }
 
-/// The team and request lines the "Ligações" menu shows or hides: kind and label.
+/// The team and request lines the "Conexões na vista 3D" menu shows or hides: kind and
+/// label.
 pub fn link_kinds() -> [(&'static str, &'static str); 6] {
     [
         ("equipe", tx("godot-ui-bar-equipe_despachante_membro")),
@@ -70,54 +76,38 @@ impl Default for BarState {
     }
 }
 
-/// The groups that can move to the "Mais" menu, in bar order.
+/// The toolbar groups a menu also has: they leave the toolbar when it is too narrow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
     Arquivo,
     Historico,
-    Organizar,
-    Grade,
-    Atalhos,
-    Analise,
+    Pert,
 }
 
-pub const UNITS: [Unit; 6] = [
-    Unit::Arquivo,
-    Unit::Historico,
-    Unit::Organizar,
-    Unit::Grade,
-    Unit::Atalhos,
-    Unit::Analise,
-];
+pub const UNITS: [Unit; 3] = [Unit::Arquivo, Unit::Historico, Unit::Pert];
 
-/// The order in which groups leave the bar when it is too narrow (first, the least used).
-pub const REMOVAL: [Unit; 6] = [
-    Unit::Atalhos,
-    Unit::Organizar,
-    Unit::Arquivo,
-    Unit::Grade,
-    Unit::Analise,
-    Unit::Historico,
-];
+/// The order in which groups leave the toolbar when it is too narrow (first, the least
+/// used).
+pub const REMOVAL: [Unit; 3] = [Unit::Pert, Unit::Arquivo, Unit::Historico];
 
 fn index(u: Unit) -> usize {
     UNITS.iter().position(|x| *x == u).unwrap_or(0)
 }
 
-/// Whether a group is in the bar in this mode (the editing groups only in Editar).
+/// Whether a group is in the toolbar in this mode (undo and redo only in Editar).
 pub fn present(u: Unit, editing: bool) -> bool {
     match u {
-        Unit::Historico | Unit::Organizar | Unit::Grade => editing,
+        Unit::Historico => editing,
         _ => true,
     }
 }
 
-/// Which groups stay in the bar: `widths` of each group (with its separator), `fixed`
-/// the width of what never leaves (brand, modes, title), `avail` the bar's width and
-/// `more` the width of the "Mais" button. Groups leave in [`REMOVAL`] order.
-pub fn fit(widths: &[f32; 6], shown: [bool; 6], fixed: f32, avail: f32, more: f32) -> [bool; 6] {
+/// Which groups stay in the toolbar: `widths` of each group (with its separator), `fixed`
+/// the width of what never leaves (modes, tools, simulation controls, Resultados) and
+/// `avail` the toolbar's width. Groups leave in [`REMOVAL`] order.
+pub fn fit(widths: &[f32; 3], shown: [bool; 3], fixed: f32, avail: f32) -> [bool; 3] {
     let mut shown = shown;
-    let total = |s: &[bool; 6]| -> f32 {
+    let total = |s: &[bool; 3]| -> f32 {
         fixed
             + widths
                 .iter()
@@ -126,17 +116,11 @@ pub fn fit(widths: &[f32; 6], shown: [bool; 6], fixed: f32, avail: f32, more: f3
                 .map(|(w, _)| *w)
                 .sum::<f32>()
     };
-    let mut removed = false;
     for u in REMOVAL {
-        let extra = if removed { more } else { 0.0 };
-        if total(&shown) + extra <= avail {
+        if total(&shown) <= avail {
             break;
         }
-        let k = index(u);
-        if shown[k] {
-            shown[k] = false;
-            removed = true;
-        }
+        shown[index(u)] = false;
     }
     shown
 }
@@ -144,20 +128,34 @@ pub fn fit(widths: &[f32; 6], shown: [bool; 6], fixed: f32, avail: f32, more: f3
 /// Widths measured in earlier frames (a group's width is known once it was drawn).
 #[derive(Clone, Debug, Default)]
 pub struct BarMemory {
-    pub widths: [f32; 6],
+    pub widths: [f32; 3],
     pub fixed: f32,
-    /// Groups in the bar in the last frame drawn (the rest were in "Mais").
-    pub shown: [bool; 6],
+    /// Groups in the toolbar in the last frame drawn.
+    pub shown: [bool; 3],
 }
 
-/// Draws the bar at the top of `ui` and pushes the actions clicked to `out`.
+/// Draws the menu line and the toolbar at the top of `ui` and pushes the actions clicked
+/// to `out`.
 pub fn show(
     ui: &mut Ui,
     s: &BarState,
+    play: &PlayView,
     mem: &mut BarMemory,
     reg: &mut Registry,
     out: &mut Vec<String>,
 ) {
+    let frame = Frame::new()
+        .fill(colors::PANEL)
+        .inner_margin(Margin::symmetric(10, 0))
+        .stroke(Stroke::NONE);
+    egui::Panel::top("utsim_barra_menus")
+        .exact_size(MENU_HEIGHT)
+        .resizable(false)
+        .show_separator_line(true)
+        .frame(frame)
+        .show(ui, |ui| {
+            ui.horizontal_centered(|ui| menu_line(ui, s, play, reg, out));
+        });
     let frame = Frame::new()
         .fill(colors::BAR)
         .inner_margin(Margin::symmetric(10, 0))
@@ -168,111 +166,481 @@ pub fn show(
         .show_separator_line(true)
         .frame(frame)
         .show(ui, |ui| {
-            ui.horizontal_centered(|ui| bar_contents(ui, s, mem, reg, out));
+            ui.horizontal_centered(|ui| toolbar(ui, s, play, mem, reg, out));
         });
 }
 
-fn bar_contents(
+// ---------------------------------------------------------------------------
+// The menu line
+// ---------------------------------------------------------------------------
+
+fn menu_line(
     ui: &mut Ui,
     s: &BarState,
-    mem: &mut BarMemory,
+    play: &PlayView,
     reg: &mut Registry,
     out: &mut Vec<String>,
 ) {
-    ui.spacing_mut().item_spacing.x = 4.0;
-    ui.spacing_mut().button_padding = egui::vec2(5.0, 4.0);
-    let avail = ui.available_width();
-    let mut present_now = [false; 6];
-    for (k, u) in UNITS.iter().enumerate() {
-        present_now[k] = present(*u, s.editing);
-    }
-    // Groups never drawn yet count as wide: the first frame shows them all to measure.
-    let widths = mem.widths.map(|w| if w > 0.0 { w } else { 0.0 });
-    let fixed = if mem.fixed > 0.0 { mem.fixed } else { 0.0 };
-    let shown = fit(&widths, present_now, fixed + TITLE_MIN, avail, 80.0);
-
-    let mut fixed_now = 0.0;
-    let brand = ui.label(
+    ui.spacing_mut().item_spacing.x = 2.0;
+    ui.spacing_mut().button_padding = egui::vec2(8.0, 3.0);
+    ui.label(
         RichText::new("UTSim")
-            .size(sizes::HEADING + 1.0)
+            .size(sizes::HEADING)
             .strong()
             .color(colors::ACCENT),
     );
-    fixed_now += brand.rect.width() + ui.spacing().item_spacing.x;
-
-    for (k, u) in UNITS.iter().enumerate() {
-        // The modes sit between "editar" and "vista".
-        if *u == Unit::Grade {
-            let r = ui.horizontal(|ui| {
-                ui.separator();
-                modes(ui, s, reg, out);
-            });
-            fixed_now += r.response.rect.width() + ui.spacing().item_spacing.x;
+    ui.add_space(8.0);
+    // The menu titles are plain text until the mouse is over them, as a menu line is.
+    ui.scope(|ui| {
+        let w = &mut ui.visuals_mut().widgets;
+        w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+        w.inactive.bg_stroke = Stroke::NONE;
+        let menus: [(&str, &str, MenuFn); 6] = [
+            ("Menu_Arquivo", tx("godot-ui-bar-arquivo"), menu_arquivo),
+            ("Menu_Editar", tx("godot-ui-bar-editar"), menu_editar),
+            ("Menu_Exibir", tx("godot-ui-bar-exibir"), menu_exibir),
+            (
+                "Menu_Simulacao",
+                tx("godot-ui-bar-simulacao"),
+                menu_simulacao,
+            ),
+            ("Menu_Analise", tx("godot-ui-bar-analise"), menu_analise),
+            ("Menu_Ajuda", tx("godot-ui-bar-ajuda"), menu_ajuda),
+        ];
+        // A click on a switch (the grid, the connections shown) leaves the menu open; a
+        // command closes it ([`item`]).
+        let config = egui::containers::menu::MenuConfig::new()
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        for (name, title, contents) in menus {
+            let (r, _) = egui::containers::menu::MenuButton::new(title)
+                .config(config.clone())
+                .ui(ui, |ui| {
+                    ui.set_min_width(250.0);
+                    contents(ui, s, play, reg, out);
+                });
+            reg.put(name, &r, title);
         }
-        if !shown[k] {
-            continue;
-        }
-        let r = ui.horizontal(|ui| {
-            if *u != Unit::Arquivo {
-                ui.separator();
-            } else {
-                ui.add_space(4.0);
-            }
-            unit(ui, *u, s, reg, out);
-        });
-        mem.widths[k] = r.response.rect.width() + ui.spacing().item_spacing.x;
-    }
-    let overflow: Vec<Unit> = UNITS
-        .iter()
-        .enumerate()
-        .filter(|(k, _)| present_now[*k] && !shown[*k])
-        .map(|(_, u)| *u)
-        .collect();
-    if !overflow.is_empty() {
-        ui.separator();
-        let r = ui.menu_button((tx("godot-ui-bar-mais"), widgets::down_arrow()), |ui| {
-            ui.set_min_width(220.0);
-            for (n, u) in overflow.iter().enumerate() {
-                if n > 0 {
-                    ui.separator();
-                }
-                ui.label(
-                    RichText::new(unit_title(*u))
-                        .small()
-                        .color(colors::TEXT_WEAK),
-                );
-                unit(ui, *u, s, reg, out);
-            }
-        });
-        reg.put("Menu_Mais", &r.response, "Mais");
-        r.response
-            .on_hover_text(tx("godot-ui-bar-os_grupos_que_nao_cabem"));
-    }
+    });
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let title = ui
             .add(egui::Label::new(RichText::new(&s.title).color(colors::TEXT)).truncate())
             .on_hover_text(&s.title_tip);
         reg.put("Titulo", &title, &s.title);
     });
-    mem.fixed = fixed_now;
-    mem.shown = shown;
-    // A group measured for the first time (or grown) may not fit: lay the bar out again in
-    // this frame with the new widths (egui runs the pass once more).
-    let again = fit(&mem.widths, present_now, mem.fixed + TITLE_MIN, avail, 80.0);
-    if again != shown {
-        ui.ctx()
-            .request_discard("a barra superior mudou de largura");
+}
+
+type MenuFn = fn(&mut Ui, &BarState, &PlayView, &mut Registry, &mut Vec<String>);
+
+/// A submenu: its stable name, its title and its items (text and what each does).
+type Submenu<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)]);
+
+/// One menu item with its stable name and, on the right, its shortcut; true when clicked
+/// (the menu closes).
+fn item(
+    ui: &mut Ui,
+    reg: &mut Registry,
+    name: &str,
+    text: &str,
+    shortcut: &str,
+    enabled: bool,
+) -> bool {
+    let mut b = egui::Button::new(text);
+    if !shortcut.is_empty() {
+        b = b.shortcut_text(RichText::new(shortcut).color(colors::TEXT_WEAK));
+    }
+    let r = ui.add_enabled(enabled, b);
+    reg.put(name, &r, text);
+    let clicked = r.clicked();
+    if clicked {
+        ui.close();
+    }
+    clicked
+}
+
+fn menu_arquivo(
+    ui: &mut Ui,
+    s: &BarState,
+    _: &PlayView,
+    reg: &mut Registry,
+    out: &mut Vec<String>,
+) {
+    for (what, text, key) in [
+        ("novo", tx("godot-ui-bar-novo"), "Ctrl+N"),
+        ("abrir", tx("godot-ui-bar-abrir"), "Ctrl+O"),
+        ("salvar", tx("godot-ui-bar-salvar"), "Ctrl+S"),
+        (
+            "salvar_como",
+            tx("godot-ui-bar-salvar_como"),
+            "Ctrl+Shift+S",
+        ),
+    ] {
+        if item(ui, reg, &format!("Arquivo_{what}"), text, key, true) {
+            out.push(what.into());
+        }
+    }
+    ui.separator();
+    if item(
+        ui,
+        reg,
+        "Arquivo_gravar_replay",
+        tx("godot-ui-bar-gravar_replay"),
+        "",
+        !s.editing,
+    ) {
+        out.push("gravar_replay".into());
+    }
+    ui.separator();
+    if item(
+        ui,
+        reg,
+        "Arquivo_configuracoes",
+        tx("godot-ui-bar-configuracoes"),
+        "",
+        true,
+    ) {
+        out.push("configuracoes".into());
     }
 }
 
-fn unit_title(u: Unit) -> &'static str {
-    match u {
-        Unit::Arquivo => tx("godot-ui-bar-arquivo"),
-        Unit::Historico => tx("godot-ui-bar-editar"),
-        Unit::Organizar => tx("godot-ui-bar-organizar"),
-        Unit::Grade => tx("godot-ui-bar-grade"),
-        Unit::Atalhos => tx("godot-ui-bar-ajuda"),
-        Unit::Analise => tx("godot-ui-bar-analise"),
+fn menu_editar(ui: &mut Ui, s: &BarState, _: &PlayView, reg: &mut Registry, out: &mut Vec<String>) {
+    if item(
+        ui,
+        reg,
+        "Editar_desfazer",
+        tx("godot-ui-bar-desfazer"),
+        "Ctrl+Z",
+        s.editing && s.can_undo,
+    ) {
+        out.push("desfazer".into());
+    }
+    if item(
+        ui,
+        reg,
+        "Editar_refazer",
+        tx("godot-ui-bar-refazer"),
+        "Ctrl+Y",
+        s.editing && s.can_redo,
+    ) {
+        out.push("refazer".into());
+    }
+    ui.separator();
+    for (what, text, key) in [
+        ("recortar", tx("godot-ui-bar-recortar"), "Ctrl+X"),
+        ("copiar", tx("godot-ui-bar-copiar"), "Ctrl+C"),
+        ("colar", tx("godot-ui-bar-colar"), "Ctrl+V"),
+        ("duplicar", tx("godot-ui-bar-duplicar"), "Ctrl+D"),
+        ("excluir", tx("godot-ui-bar-excluir"), "Del"),
+        ("tudo", tx("godot-ui-bar-selecionar_tudo"), "Ctrl+A"),
+    ] {
+        if item(ui, reg, &format!("Organizar_{what}"), text, key, s.editing) {
+            out.push(format!("organizar:{what}"));
+        }
+    }
+    ui.separator();
+    let groups: [Submenu; 2] = [
+        (
+            "Menu_Alinhar",
+            tx("godot-ui-bar-alinhar"),
+            &[
+                (tx("godot-ui-bar-alinhar_a_esquerda"), "alinhar:esquerda"),
+                (tx("godot-ui-bar-alinhar_ao_centro_x"), "alinhar:centro_x"),
+                (tx("godot-ui-bar-alinhar_a_direita"), "alinhar:direita"),
+                (tx("godot-ui-bar-alinhar_ao_topo"), "alinhar:topo"),
+                (tx("godot-ui-bar-alinhar_ao_centro_y"), "alinhar:centro_y"),
+                (tx("godot-ui-bar-alinhar_a_base"), "alinhar:base"),
+            ],
+        ),
+        (
+            "Menu_Distribuir",
+            tx("godot-ui-bar-distribuir"),
+            &[
+                (tx("godot-ui-bar-distribuir_em_x"), "distribuir:x"),
+                (tx("godot-ui-bar-distribuir_em_y"), "distribuir:y"),
+            ],
+        ),
+    ];
+    for (name, title, items) in groups {
+        let r = ui.add_enabled_ui(s.editing, |ui| {
+            ui.menu_button(title, |ui| {
+                ui.set_min_width(220.0);
+                for (text, what) in items {
+                    if item(
+                        ui,
+                        reg,
+                        &format!("Organizar_{}", what.replace(':', "_")),
+                        text,
+                        "",
+                        true,
+                    ) {
+                        out.push(format!("organizar:{what}"));
+                    }
+                }
+            })
+            .response
+        });
+        reg.put(name, &r.inner, title);
+    }
+}
+
+fn menu_exibir(ui: &mut Ui, s: &BarState, _: &PlayView, reg: &mut Registry, out: &mut Vec<String>) {
+    let mut on = s.snap;
+    let r = ui
+        .add_enabled(
+            s.editing,
+            egui::Checkbox::new(&mut on, tx("godot-ui-bar-encaixar_na_grade")),
+        )
+        .on_hover_text(tx("godot-ui-bar-encaixar_na_grade_ao_por"));
+    reg.put_toggle("Grade_Encaixe", &r, "Grade", s.snap);
+    if r.changed() {
+        out.push(if on { "grade:ligar" } else { "grade:desligar" }.into());
+    }
+    let label = |v: f64| format!("{} m", trim(v));
+    let r = ui.add_enabled_ui(s.editing, |ui| {
+        ui.menu_button(
+            format!("{}: {}", tx("godot-ui-bar-passo_da_grade"), label(s.step)),
+            |ui| {
+                for v in STEPS {
+                    let r = ui.radio((v - s.step).abs() < 1e-9, label(v));
+                    reg.put(&format!("Grade_Passo_{}", label(v)), &r, label(v));
+                    if r.clicked() {
+                        out.push(format!("passo:{}", trim(v)));
+                        ui.close();
+                    }
+                }
+            },
+        )
+        .response
+    });
+    reg.put("Grade_Passo", &r.inner, label(s.step));
+    ui.separator();
+    links_menu(ui, s, reg, out);
+    ui.separator();
+    if item(
+        ui,
+        reg,
+        "Exibir_enquadrar",
+        tx("godot-ui-bar-enquadrar"),
+        "Home",
+        true,
+    ) {
+        out.push("enquadrar".into());
+    }
+}
+
+fn menu_simulacao(
+    ui: &mut Ui,
+    s: &BarState,
+    play: &PlayView,
+    reg: &mut Registry,
+    out: &mut Vec<String>,
+) {
+    let sim = !s.editing;
+    let (text, what) = if sim && play.playing {
+        (tx("godot-ui-bar-pausar"), "reproduzir")
+    } else if sim {
+        (tx("godot-ui-bar-executar"), "reproduzir")
+    } else {
+        (tx("godot-ui-bar-executar"), "executar")
+    };
+    if item(ui, reg, "Simulacao_executar", text, "F5", true) {
+        out.push(what.into());
+    }
+    for (name, text, key, what) in [
+        (
+            "Simulacao_reiniciar",
+            tx("godot-ui-bar-reiniciar"),
+            "F6",
+            "reiniciar",
+        ),
+        (
+            "Simulacao_passo",
+            tx("godot-ui-bar-passo"),
+            "F10",
+            "evento:1",
+        ),
+        (
+            "Simulacao_passo_anterior",
+            tx("godot-ui-bar-passo_anterior"),
+            "Shift+F10",
+            "evento:-1",
+        ),
+        (
+            "Simulacao_parar",
+            tx("godot-ui-bar-parar"),
+            "Shift+F5",
+            "modo:editar",
+        ),
+    ] {
+        if item(ui, reg, name, text, key, sim) {
+            out.push(what.into());
+        }
+    }
+    ui.separator();
+    if item(
+        ui,
+        reg,
+        "Simulacao_executar_de_novo",
+        tx("godot-ui-bar-executar_de_novo"),
+        "",
+        sim,
+    ) {
+        out.push("rodar_de_novo".into());
+    }
+}
+
+fn menu_analise(
+    ui: &mut Ui,
+    _: &BarState,
+    _: &PlayView,
+    reg: &mut Registry,
+    out: &mut Vec<String>,
+) {
+    for (text, what) in [
+        (tx("godot-ui-bar-resultados"), "resultados"),
+        (tx("godot-ui-bar-pert_cpm"), "pert_auto"),
+        (tx("godot-ui-bar-pert_cpm_da_selecao"), "pert"),
+        (tx("godot-ui-bar-pert_cpm_de_ate_dois"), "pert_trecho"),
+        (tx("godot-ui-bar-fluxos_de_tokens"), "fluxos"),
+    ] {
+        if item(ui, reg, &format!("Analisar_{what}"), text, "", true) {
+            out.push(format!("analisar:{what}"));
+        }
+        if what == "resultados" {
+            ui.separator();
+        }
+    }
+}
+
+fn menu_ajuda(ui: &mut Ui, _: &BarState, _: &PlayView, reg: &mut Registry, out: &mut Vec<String>) {
+    if item(
+        ui,
+        reg,
+        "Ajuda_atalhos",
+        tx("godot-ui-bar-atalhos"),
+        "F1",
+        true,
+    ) {
+        out.push("atalhos".into());
+    }
+    if item(
+        ui,
+        reg,
+        "Ajuda_desempenho",
+        tx("godot-ui-bar-desempenho"),
+        "F3",
+        true,
+    ) {
+        out.push("desempenho".into());
+    }
+    ui.separator();
+    let r = ui
+        .button(tx("godot-ui-bar-modo_missao_utsim_ensino"))
+        .on_hover_text(tx("godot-ui-bar-abre_as_missoes_do_utsim"));
+    reg.put("Ensino_Abrir", &r, "Modo missão (UTSim Ensino)");
+    if r.clicked() {
+        out.push("ensino:abrir".into());
+        ui.close();
+    }
+}
+
+/// The toggles of the team and request lines (conexões) the 3D view draws, in the
+/// "Exibir" menu.
+fn links_menu(ui: &mut Ui, s: &BarState, reg: &mut Registry, out: &mut Vec<String>) {
+    ui.label(
+        RichText::new(tx("godot-ui-bar-ligacoes_na_vista_3d"))
+            .small()
+            .color(colors::TEXT_WEAK),
+    );
+    for (kind, label) in link_kinds() {
+        let mut on = !s.links_hidden.iter().any(|h| h == kind);
+        let c = ui.checkbox(&mut on, label);
+        reg.put_toggle(&format!("Ligacoes_{kind}"), &c, label, on);
+        if c.changed() {
+            out.push(format!(
+                "ligacoes:{kind}:{}",
+                if on { "ligar" } else { "desligar" }
+            ));
+        }
+    }
+    let mut on = !s.links_hidden.iter().any(|h| h == "simulacao");
+    let label = tx("godot-ui-bar-tambem_durante_a_simulacao");
+    let c = ui
+        .checkbox(&mut on, label)
+        .on_hover_text(tx("godot-ui-bar-as_linhas_tracejadas_entre_operadores"));
+    reg.put_toggle("Ligacoes_simulacao", &c, label, on);
+    if c.changed() {
+        out.push(format!(
+            "ligacoes:simulacao:{}",
+            if on { "ligar" } else { "desligar" }
+        ));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The toolbar
+// ---------------------------------------------------------------------------
+
+fn toolbar(
+    ui: &mut Ui,
+    s: &BarState,
+    play: &PlayView,
+    mem: &mut BarMemory,
+    reg: &mut Registry,
+    out: &mut Vec<String>,
+) {
+    ui.spacing_mut().item_spacing.x = 4.0;
+    ui.spacing_mut().button_padding = egui::vec2(6.0, 4.0);
+    let avail = ui.available_width();
+    let mut present_now = [false; 3];
+    for (k, u) in UNITS.iter().enumerate() {
+        present_now[k] = present(*u, s.editing);
+    }
+    // Groups never drawn yet count as narrow: the first frame shows them all to measure.
+    let shown = fit(&mem.widths, present_now, mem.fixed, avail);
+    let gap = ui.spacing().item_spacing.x;
+    let mut fixed_now = 0.0;
+    let group = |ui: &mut Ui, sep: bool, add: &mut dyn FnMut(&mut Ui)| -> f32 {
+        let r = ui.horizontal(|ui| {
+            if sep {
+                ui.separator();
+            }
+            add(ui);
+        });
+        r.response.rect.width() + gap
+    };
+    let mut first = true;
+    for u in [Unit::Arquivo, Unit::Historico] {
+        let k = index(u);
+        if shown[k] {
+            mem.widths[k] = group(ui, !first, &mut |ui| unit(ui, u, s, reg, out));
+            first = false;
+        }
+    }
+    fixed_now += group(ui, !first, &mut |ui| modes(ui, s, reg, out));
+    fixed_now += group(ui, true, &mut |ui| run_controls(ui, s, play, reg, out));
+    fixed_now += group(ui, true, &mut |ui| {
+        if button(
+            ui,
+            reg,
+            "Botao_Resultados",
+            tx("godot-ui-bar-resultados"),
+            tx("godot-ui-bar-tabela_graficos_analises_cenarios_e"),
+            true,
+        ) {
+            out.push("analisar:resultados".into());
+        }
+    });
+    let k = index(Unit::Pert);
+    if shown[k] {
+        mem.widths[k] = group(ui, false, &mut |ui| unit(ui, Unit::Pert, s, reg, out));
+    }
+    mem.fixed = fixed_now;
+    mem.shown = shown;
+    // A group measured for the first time (or grown) may not fit: lay the toolbar out again
+    // in this frame with the new widths (egui runs the pass once more).
+    if fit(&mem.widths, present_now, mem.fixed, avail) != shown {
+        ui.ctx()
+            .request_discard("a faixa de ferramentas mudou de largura");
     }
 }
 
@@ -316,16 +684,9 @@ fn unit(ui: &mut Ui, u: Unit, s: &BarState, reg: &mut Registry, out: &mut Vec<St
                     tx("godot-ui-bar-salvar_ctrl_s"),
                     "salvar",
                 ),
-                (
-                    "Botao_SalvarComo",
-                    tx("godot-ui-bar-salvar_como"),
-                    tx("godot-ui-bar-salvar_com_outro_nome_ctrl"),
-                    "salvar_como",
-                ),
             ] {
                 if button(ui, reg, name, text, tip, true) {
                     act(a);
-                    ui.close();
                 }
             }
         }
@@ -351,161 +712,17 @@ fn unit(ui: &mut Ui, u: Unit, s: &BarState, reg: &mut Registry, out: &mut Vec<St
                 act("refazer");
             }
         }
-        Unit::Organizar => {
-            // Inside "Mais" it is a submenu, which has its own arrow.
-            let in_menu = egui::containers::menu::is_in_menu(ui);
-            let contents = |ui: &mut Ui| {
-                ui.set_min_width(230.0);
-                let groups: [&[(&str, &str)]; 3] = [
-                    &[
-                        (tx("godot-ui-bar-alinhar_a_esquerda"), "alinhar:esquerda"),
-                        (tx("godot-ui-bar-alinhar_ao_centro_x"), "alinhar:centro_x"),
-                        (tx("godot-ui-bar-alinhar_a_direita"), "alinhar:direita"),
-                        (tx("godot-ui-bar-alinhar_ao_topo"), "alinhar:topo"),
-                        (tx("godot-ui-bar-alinhar_ao_centro_y"), "alinhar:centro_y"),
-                        (tx("godot-ui-bar-alinhar_a_base"), "alinhar:base"),
-                    ],
-                    &[
-                        (tx("godot-ui-bar-distribuir_em_x"), "distribuir:x"),
-                        (tx("godot-ui-bar-distribuir_em_y"), "distribuir:y"),
-                    ],
-                    &[
-                        (tx("godot-ui-bar-copiar_ctrl_c"), "copiar"),
-                        (tx("godot-ui-bar-recortar_ctrl_x"), "recortar"),
-                        (tx("godot-ui-bar-colar_ctrl_v"), "colar"),
-                        (tx("godot-ui-bar-duplicar_ctrl_d"), "duplicar"),
-                        (tx("godot-ui-bar-excluir_del"), "excluir"),
-                        (tx("godot-ui-bar-selecionar_tudo_ctrl_a"), "tudo"),
-                    ],
-                ];
-                for (g, items) in groups.iter().enumerate() {
-                    if g > 0 {
-                        ui.separator();
-                    }
-                    for (text, what) in *items {
-                        let name = format!("Organizar_{}", what.replace(':', "_"));
-                        let r = ui.button(*text);
-                        reg.put(&name, &r, *text);
-                        if r.clicked() {
-                            act(&format!("organizar:{what}"));
-                            ui.close();
-                        }
-                    }
-                }
-            };
-            let r = if in_menu {
-                ui.menu_button(tx("godot-ui-bar-organizar"), contents)
-            } else {
-                ui.menu_button(
-                    (tx("godot-ui-bar-organizar"), widgets::down_arrow()),
-                    contents,
-                )
-            };
-            reg.put("Menu_Organizar", &r.response, "Organizar");
-            r.response
-                .on_hover_text(tx("godot-ui-bar-alinhar_distribuir_copiar_colar_e"));
-        }
-        Unit::Grade => {
-            let mut on = s.snap;
-            let r = ui
-                .checkbox(&mut on, tx("godot-ui-bar-grade"))
-                .on_hover_text(tx("godot-ui-bar-encaixar_na_grade_ao_por"));
-            reg.put_toggle("Grade_Encaixe", &r, "Grade", s.snap);
-            if r.changed() {
-                act(if on { "grade:ligar" } else { "grade:desligar" });
-            }
-            let label = |v: f64| format!("{} m", trim(v));
-            let choices: Vec<String> = STEPS.iter().map(|v| label(*v)).collect();
-            let mut pick: Option<f64> = reg
-                .take_request("Grade_Passo")
-                .and_then(|item| STEPS.iter().copied().find(|v| label(*v) == item));
-            let r = ComboBox::from_id_salt("Grade_Passo")
-                .selected_text(label(s.step))
-                .width(70.0)
-                .show_ui(ui, |ui| {
-                    for v in STEPS {
-                        let item = ui.selectable_label((v - s.step).abs() < 1e-9, label(v));
-                        reg.put(&format!("Grade_Passo_{}", label(v)), &item, label(v));
-                        if item.clicked() {
-                            pick = Some(v);
-                        }
-                    }
-                });
-            reg.put_list("Grade_Passo", &r.response, &label(s.step), choices);
-            r.response.on_hover_text(tx("godot-ui-bar-passo_da_grade"));
-            if let Some(v) = pick {
-                act(&format!("passo:{}", trim(v)));
-            }
-        }
-        Unit::Atalhos => {
+        Unit::Pert => {
             if button(
                 ui,
                 reg,
-                "Botao_Atalhos",
-                "?",
-                tx("godot-ui-bar-atalhos_f1_a_lista_dos"),
+                "Botao_Pert",
+                tx("godot-ui-bar-pert_cpm"),
+                tx("godot-ui-bar-pert_cpm_da_selecao_com"),
                 true,
             ) {
-                act("atalhos");
-                ui.close();
+                act("analisar:pert_auto");
             }
-        }
-        Unit::Analise => {
-            if button(
-                ui,
-                reg,
-                "Botao_Resultados",
-                tx("godot-ui-bar-resultados"),
-                tx("godot-ui-bar-tabela_graficos_analises_cenarios_e"),
-                true,
-            ) {
-                act("analisar:resultados");
-                ui.close();
-            }
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.x = 1.0;
-                if button(
-                    ui,
-                    reg,
-                    "Botao_Pert",
-                    tx("godot-ui-bar-pert_cpm"),
-                    tx("godot-ui-bar-pert_cpm_da_selecao_com"),
-                    true,
-                ) {
-                    act("analisar:pert_auto");
-                    ui.close();
-                }
-                let r = ui.menu_button(widgets::down_arrow(), |ui| {
-                    ui.set_min_width(300.0);
-                    for (text, what) in [
-                        (tx("godot-ui-bar-resultados"), "resultados"),
-                        (tx("godot-ui-bar-pert_cpm_da_selecao"), "pert"),
-                        (tx("godot-ui-bar-pert_cpm_de_ate_dois"), "pert_trecho"),
-                        (tx("godot-ui-bar-fluxos_de_tokens"), "fluxos"),
-                    ] {
-                        let r = ui.button(text);
-                        reg.put(&format!("Analisar_{what}"), &r, text);
-                        if r.clicked() {
-                            act(&format!("analisar:{what}"));
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    links_menu(ui, s, reg, &mut |a: String| act(&a));
-                    ui.separator();
-                    let r = ui
-                        .button(tx("godot-ui-bar-modo_missao_utsim_ensino"))
-                        .on_hover_text(tx("godot-ui-bar-abre_as_missoes_do_utsim"));
-                    reg.put("Ensino_Abrir", &r, "Modo missão (UTSim Ensino)");
-                    if r.clicked() {
-                        act("ensino:abrir");
-                        ui.close();
-                    }
-                });
-                reg.put("Menu_Analisar", &r.response, "Analisar");
-                r.response
-                    .on_hover_text(tx("godot-ui-bar-outras_analises_pert_cpm_de"));
-            });
         }
     }
 }
@@ -602,34 +819,126 @@ fn modes(ui: &mut Ui, s: &BarState, reg: &mut Registry, out: &mut Vec<String>) {
     }
 }
 
-/// The toggles of the team and request lines (ligações) the 3D view draws, inside the
-/// "Analisar" menu (present in both modes; the bar has no room for a menu of its own).
-fn links_menu(ui: &mut Ui, s: &BarState, reg: &mut Registry, act: &mut dyn FnMut(String)) {
-    ui.label(RichText::new(tx("godot-ui-bar-ligacoes_na_vista_3d")).strong());
-    for (kind, label) in link_kinds() {
-        let mut on = !s.links_hidden.iter().any(|h| h == kind);
-        let c = ui.checkbox(&mut on, label);
-        reg.put_toggle(&format!("Ligacoes_{kind}"), &c, label, on);
-        if c.changed() {
-            act(format!(
-                "ligacoes:{kind}:{}",
-                if on { "ligar" } else { "desligar" }
-            ));
+/// The simulation controls. In Editar, "Executar" runs the replications and plays the
+/// first one. In Simular: Reiniciar, the previous event, Executar or Pausar, the next
+/// event, Parar (back to Editar), the speed and the clock.
+fn run_controls(
+    ui: &mut Ui,
+    s: &BarState,
+    play: &PlayView,
+    reg: &mut Registry,
+    out: &mut Vec<String>,
+) {
+    if s.editing {
+        let text = format!("▶ {}", tx("godot-ui-bar-executar"));
+        let r = ui
+            .add(widgets::primary(&text))
+            .on_hover_text(tx("godot-ui-bar-executar_dica"));
+        reg.put("Botao_Executar", &r, &text);
+        if r.clicked() {
+            out.push("executar".into());
         }
+        return;
     }
-    ui.separator();
-    let mut on = !s.links_hidden.iter().any(|h| h == "simulacao");
-    let label = tx("godot-ui-bar-tambem_durante_a_simulacao");
-    let c = ui
-        .checkbox(&mut on, label)
-        .on_hover_text(tx("godot-ui-bar-as_linhas_tracejadas_entre_operadores"));
-    reg.put_toggle("Ligacoes_simulacao", &c, label, on);
-    if c.changed() {
-        act(format!(
-            "ligacoes:simulacao:{}",
-            if on { "ligar" } else { "desligar" }
-        ));
+    if button(
+        ui,
+        reg,
+        "Reproducao_Reiniciar",
+        tx("godot-ui-bar-reiniciar"),
+        tx("godot-ui-bar-reiniciar_dica"),
+        true,
+    ) {
+        out.push("reiniciar".into());
     }
+    if button(
+        ui,
+        reg,
+        "Reproducao_Anterior",
+        &format!("◀ {}", tx("godot-ui-bar-passo")),
+        tx("godot-ui-bar-passo_anterior_dica"),
+        true,
+    ) {
+        out.push("evento:-1".into());
+    }
+    let text = if play.playing {
+        tx("godot-ui-bar-pausar").to_owned()
+    } else {
+        format!("▶ {}", tx("godot-ui-bar-executar"))
+    };
+    let r = ui
+        .add(widgets::primary(&text).min_size(egui::vec2(108.0, 0.0)))
+        .on_hover_text(tx("godot-ui-bar-executar_ou_pausar_dica"));
+    reg.put("Reproducao_Play", &r, &text);
+    if r.clicked() {
+        out.push("reproduzir".into());
+    }
+    if button(
+        ui,
+        reg,
+        "Reproducao_Proximo",
+        &format!("{} ▶", tx("godot-ui-bar-passo")),
+        tx("godot-ui-bar-passo_dica"),
+        true,
+    ) {
+        out.push("evento:1".into());
+    }
+    if button(
+        ui,
+        reg,
+        "Botao_Parar",
+        tx("godot-ui-bar-parar"),
+        tx("godot-ui-bar-parar_dica"),
+        true,
+    ) {
+        out.push("modo:editar".into());
+    }
+    let shown = speed_label(play.speed);
+    let mut pick = reg
+        .take_request("Reproducao_Velocidade")
+        .and_then(|item| SPEEDS.iter().copied().find(|v| speed_label(*v) == item));
+    let r = ComboBox::from_id_salt("utsim_reproducao_velocidade")
+        .selected_text(&shown)
+        .width(64.0)
+        .show_ui(ui, |ui| {
+            for v in SPEEDS {
+                if ui
+                    .selectable_label((v - play.speed).abs() < 1e-9, speed_label(v))
+                    .clicked()
+                {
+                    pick = Some(v);
+                }
+            }
+        });
+    let resp = r.response.on_hover_text(tx("godot-ui-bar-velocidade_dica"));
+    reg.put_list(
+        "Reproducao_Velocidade",
+        &resp,
+        &shown,
+        SPEEDS.iter().map(|v| speed_label(*v)).collect(),
+    );
+    if let Some(v) = pick {
+        out.push(format!("velocidade:{v}"));
+    }
+    let time = clock_text(play.t, play.end);
+    let r = Frame::new()
+        .fill(colors::FIELD)
+        .stroke(Stroke::new(1.0, colors::BORDER))
+        .corner_radius(sizes::RADIUS)
+        .inner_margin(Margin::symmetric(8, 3))
+        .show(ui, |ui| {
+            ui.add(
+                egui::Label::new(RichText::new(&time).monospace().color(colors::TEXT_STRONG))
+                    .selectable(false),
+            )
+        })
+        .response
+        .on_hover_text(tx("godot-ui-bar-relogio_dica"));
+    reg.put("Reproducao_T", &r, &time);
+}
+
+/// The clock: the time now over the stop time, in the model's time unit.
+pub fn clock_text(t: f64, end: f64) -> String {
+    format!("t = {t:.2} / {end:.2}")
 }
 
 /// A step without trailing zeros (`0.25`, `1`).
@@ -641,46 +950,110 @@ fn trim(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Context, Pos2, RawInput, Rect, Vec2};
+    use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, Vec2};
+
+    /// Width the model name has at least.
+    const TITLE_MIN: f32 = 120.0;
 
     #[test]
-    fn groups_leave_in_order_and_come_back() {
-        let w = [270.0, 160.0, 110.0, 150.0, 80.0, 220.0];
-        let all = [true; 6];
-        assert_eq!(fit(&w, all, 500.0, 2000.0, 80.0), all);
-        // Too narrow by a little: Atalhos goes first, and "Mais" takes its place.
-        let total: f32 = w.iter().sum::<f32>() + 500.0;
-        let s = fit(&w, all, 500.0, total - 10.0, 80.0);
-        assert!(!s[index(Unit::Atalhos)]);
-        assert!(s[index(Unit::Arquivo)] && s[index(Unit::Analise)]);
-        // Much narrower: more groups go, the history (undo) last.
-        let s = fit(&w, all, 500.0, 900.0, 80.0);
-        assert!(!s[index(Unit::Organizar)] && !s[index(Unit::Arquivo)]);
+    fn groups_leave_in_order() {
+        let w = [180.0, 160.0, 90.0];
+        let all = [true; 3];
+        assert_eq!(fit(&w, all, 900.0, 2000.0), all);
+        // Too narrow by a little: PERT/CPM goes first (the Análise menu has it).
+        let total: f32 = w.iter().sum::<f32>() + 900.0;
+        let s = fit(&w, all, 900.0, total - 10.0);
+        assert!(!s[index(Unit::Pert)]);
+        assert!(s[index(Unit::Arquivo)] && s[index(Unit::Historico)]);
+        // Much narrower: the file buttons go, undo and redo last.
+        let s = fit(&w, all, 900.0, 1100.0);
+        assert!(!s[index(Unit::Arquivo)]);
         assert!(s[index(Unit::Historico)]);
+        assert_eq!(fit(&w, all, 900.0, 950.0), [false; 3]);
         // A group absent in this mode is never shown.
         let mut sim = all;
-        sim[index(Unit::Grade)] = false;
-        assert!(!fit(&w, sim, 0.0, 9999.0, 80.0)[index(Unit::Grade)]);
+        sim[index(Unit::Historico)] = false;
+        assert!(!fit(&w, sim, 0.0, 9999.0)[index(Unit::Historico)]);
     }
 
-    fn run(width: f32, state: &BarState, frames: usize) -> (Registry, BarMemory, Vec<String>) {
-        let ctx = Context::default();
-        utsim_ui_tema::install(&ctx);
-        let mut reg = Registry::default();
-        let mut mem = BarMemory::default();
-        let mut out = Vec::new();
-        for _ in 0..frames {
+    struct Bar {
+        ctx: Context,
+        reg: Registry,
+        mem: BarMemory,
+        width: f32,
+        t: f64,
+    }
+
+    impl Bar {
+        fn new(width: f32) -> Bar {
+            let ctx = Context::default();
+            utsim_ui_tema::install(&ctx);
+            Bar {
+                ctx,
+                reg: Registry::default(),
+                mem: BarMemory::default(),
+                width,
+                t: 0.0,
+            }
+        }
+
+        fn frame(&mut self, s: &BarState, p: &PlayView, events: Vec<Event>) -> Vec<String> {
+            self.t += 0.05;
             let input = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 720.0))),
+                screen_rect: Some(Rect::from_min_size(
+                    Pos2::ZERO,
+                    Vec2::new(self.width, 720.0),
+                )),
+                time: Some(self.t),
+                events,
                 ..RawInput::default()
             };
-            ctx.run_ui(input, |ui| {
-                reg.begin_frame();
-                show(ui, state, &mut mem, &mut reg, &mut out);
-            })
-            .drop_without_applying_deltas();
+            let mut out = Vec::new();
+            let (reg, mem) = (&mut self.reg, &mut self.mem);
+            self.ctx
+                .run_ui(input, |ui| {
+                    reg.begin_frame();
+                    out.clear();
+                    show(ui, s, p, mem, reg, &mut out);
+                })
+                .drop_without_applying_deltas();
+            out
         }
-        (reg, mem, out)
+
+        fn settle(&mut self, s: &BarState, p: &PlayView) {
+            for _ in 0..3 {
+                self.frame(s, p, vec![]);
+            }
+        }
+
+        fn click(&mut self, s: &BarState, p: &PlayView, name: &str) -> Vec<String> {
+            let at = self
+                .reg
+                .get(name)
+                .unwrap_or_else(|| panic!("{name}: {:?}", self.reg.names()))
+                .rect
+                .center();
+            let mut out = Vec::new();
+            for ev in [
+                Event::PointerMoved(at),
+                Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+                Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed: false,
+                    modifiers: Modifiers::NONE,
+                },
+            ] {
+                out.extend(self.frame(s, p, vec![ev]));
+            }
+            out.extend(self.frame(s, p, vec![]));
+            out
+        }
     }
 
     fn state() -> BarState {
@@ -691,23 +1064,39 @@ mod tests {
         }
     }
 
+    fn loaded() -> PlayView {
+        PlayView {
+            visible: true,
+            playing: false,
+            t: 10.0,
+            end: 100.0,
+            speed: 1.0,
+        }
+    }
+
+    const MENUS: [&str; 6] = [
+        "Menu_Arquivo",
+        "Menu_Editar",
+        "Menu_Exibir",
+        "Menu_Simulacao",
+        "Menu_Analise",
+        "Menu_Ajuda",
+    ];
+
+    /// The widgets of the two lines (not the items of an open menu).
+    fn on_the_bar(reg: &Registry) -> Vec<String> {
+        let top = MENU_HEIGHT + sizes::BAR_HEIGHT + 0.5;
+        reg.names()
+            .into_iter()
+            .filter(|n| reg.get(n).is_some_and(|w| w.rect.max.y <= top))
+            .collect()
+    }
+
     fn assert_no_overlap(reg: &Registry, width: f32) {
-        let names = reg.names();
-        let bar: Vec<_> = names
-            .iter()
-            .filter(|n| {
-                !n.starts_with("Grade_Passo_")
-                    && !n.starts_with("Organizar_")
-                    && !n.starts_with("Analisar_")
-            })
-            .collect();
+        let bar = on_the_bar(reg);
         for a in &bar {
             let ra = reg.get(a).unwrap().rect;
             assert!(ra.max.x <= width + 0.5, "{a} sai da barra: {ra:?}");
-            assert!(
-                ra.max.y <= sizes::BAR_HEIGHT + 0.5,
-                "{a} sai da barra: {ra:?}"
-            );
             for b in &bar {
                 if a < b {
                     let rb = reg.get(b).unwrap().rect;
@@ -722,106 +1111,264 @@ mod tests {
     }
 
     #[test]
-    fn everything_fits_at_1600() {
-        let (reg, mem, _) = run(1600.0, &state(), 3);
-        for name in [
+    fn editar_has_the_menus_the_tools_and_executar_at_1600() {
+        let mut b = Bar::new(1600.0);
+        let (s, p) = (state(), PlayView::default());
+        b.settle(&s, &p);
+        for name in MENUS.into_iter().chain([
             "Botao_Novo",
             "Botao_Abrir",
             "Botao_Salvar",
-            "Botao_SalvarComo",
             "Botao_Desfazer",
             "Botao_Refazer",
-            "Menu_Organizar",
             "Modo_Editar",
             "Modo_Simular",
             "Ferramenta_Selecionar",
             "Ferramenta_Ligar",
             "Ferramenta_Rede",
             "Ferramenta_Corredor",
-            "Grade_Encaixe",
-            "Grade_Passo",
-            "Botao_Atalhos",
+            "Ferramenta_Zona",
+            "Ferramenta_Equipe",
+            "Botao_Executar",
             "Botao_Resultados",
             "Botao_Pert",
-            "Menu_Analisar",
             "Titulo",
-        ] {
+        ]) {
             assert!(
-                reg.get(name).is_some(),
-                "{name} não está na barra: {:?}",
-                reg.names()
+                b.reg.get(name).is_some(),
+                "{name} fora da barra: {:?}",
+                b.reg.names()
             );
         }
-        assert!(reg.get("Menu_Mais").is_none(), "{:?}", mem.shown);
-        assert_no_overlap(&reg, 1600.0);
-        let title = reg.get("Titulo").unwrap();
+        // The controls of a run in progress are of Simular.
+        for name in ["Reproducao_Play", "Reproducao_T", "Botao_Parar"] {
+            assert!(b.reg.get(name).is_none(), "{name} no Editar");
+        }
+        assert_no_overlap(&b.reg, 1600.0);
+        // The menu line above, the toolbar under it.
+        let menu = b.reg.get("Menu_Arquivo").unwrap().rect;
+        let tool = b.reg.get("Modo_Editar").unwrap().rect;
+        assert!(menu.max.y <= MENU_HEIGHT + 0.5 && tool.min.y >= MENU_HEIGHT - 0.5);
+        assert!(tool.max.y <= MENU_HEIGHT + sizes::BAR_HEIGHT + 0.5);
+        let title = b.reg.get("Titulo").unwrap();
         assert!(title.rect.width() >= TITLE_MIN - 1.0, "{:?}", title.rect);
-    }
-
-    #[test]
-    fn narrow_windows_use_the_more_menu() {
-        let (reg, _, _) = run(1280.0, &state(), 3);
-        assert!(reg.get("Menu_Mais").is_some(), "{:?}", reg.names());
-        // The modes and tools never leave the bar.
-        for name in [
-            "Modo_Editar",
-            "Modo_Simular",
-            "Ferramenta_Ligar",
-            "Botao_Desfazer",
-        ] {
-            assert!(reg.get(name).is_some(), "{name}: {:?}", reg.names());
-        }
-        assert_no_overlap(&reg, 1280.0);
-    }
-
-    #[test]
-    fn simular_hides_the_editing_groups() {
-        let s = BarState {
-            editing: false,
-            ..state()
-        };
-        let (reg, _, _) = run(1280.0, &s, 3);
-        for name in [
-            "Botao_Desfazer",
-            "Ferramenta_Ligar",
-            "Menu_Organizar",
-            "Grade_Encaixe",
-        ] {
-            assert!(reg.get(name).is_none(), "{name} no Simular");
-        }
-        assert!(reg.get("Botao_Resultados").is_some());
-        assert_eq!(reg.get("Modo_Simular").and_then(|w| w.checked), Some(true));
-        assert_eq!(reg.get("Modo_Editar").and_then(|w| w.checked), Some(false));
-        assert!(
-            reg.get("Menu_Mais").is_none(),
-            "no Simular tudo cabe a 1280"
+        assert_eq!(
+            b.click(&s, &p, "Botao_Executar"),
+            vec!["executar".to_owned()]
         );
     }
 
     #[test]
-    fn the_step_list_takes_a_scripted_choice() {
-        let ctx = Context::default();
-        utsim_ui_tema::install(&ctx);
-        let mut reg = Registry::default();
-        let mut mem = BarMemory::default();
-        let mut out = Vec::new();
-        let s = state();
-        for k in 0..3 {
-            if k == 2 {
-                assert!(reg.request("Grade_Passo", "0.5 m"));
-            }
-            ctx.run_ui(RawInput::default(), |ui| {
-                reg.begin_frame();
-                show(ui, &s, &mut mem, &mut reg, &mut out);
-            })
-            .drop_without_applying_deltas();
+    fn a_narrow_window_keeps_the_tools_and_executar() {
+        let mut b = Bar::new(1280.0);
+        let (s, p) = (state(), PlayView::default());
+        b.settle(&s, &p);
+        for name in MENUS.into_iter().chain([
+            "Modo_Editar",
+            "Modo_Simular",
+            "Ferramenta_Ligar",
+            "Ferramenta_Equipe",
+            "Botao_Executar",
+            "Botao_Resultados",
+        ]) {
+            assert!(b.reg.get(name).is_some(), "{name}: {:?}", b.reg.names());
         }
-        assert_eq!(out, vec!["passo:0.5".to_owned()]);
+        assert_no_overlap(&b.reg, 1280.0);
+        // Narrower still: the groups a menu has are gone, the rest stays.
+        let mut b = Bar::new(1000.0);
+        b.settle(&s, &p);
+        assert!(b.reg.get("Botao_Novo").is_none() && b.reg.get("Botao_Pert").is_none());
+        assert!(b.reg.get("Botao_Executar").is_some());
+    }
+
+    #[test]
+    fn simular_has_the_run_controls_and_the_clock() {
+        let s = BarState {
+            editing: false,
+            ..state()
+        };
+        let p = loaded();
+        for width in [1600.0, 1280.0] {
+            let mut b = Bar::new(width);
+            b.settle(&s, &p);
+            for name in ["Botao_Desfazer", "Ferramenta_Ligar", "Botao_Executar"] {
+                assert!(b.reg.get(name).is_none(), "{name} no Simular");
+            }
+            for name in [
+                "Reproducao_Reiniciar",
+                "Reproducao_Anterior",
+                "Reproducao_Play",
+                "Reproducao_Proximo",
+                "Botao_Parar",
+                "Reproducao_Velocidade",
+                "Reproducao_T",
+                "Botao_Resultados",
+            ] {
+                assert!(b.reg.get(name).is_some(), "{name}: {:?}", b.reg.names());
+            }
+            assert_eq!(
+                b.reg.get("Modo_Simular").and_then(|w| w.checked),
+                Some(true)
+            );
+            assert_eq!(
+                b.reg.get("Reproducao_T").unwrap().text,
+                "t = 10.00 / 100.00"
+            );
+            assert_eq!(b.reg.get("Reproducao_Play").unwrap().text, "▶ Executar");
+            assert_no_overlap(&b.reg, width);
+            assert_eq!(
+                b.click(&s, &p, "Reproducao_Play"),
+                vec!["reproduzir".to_owned()]
+            );
+            assert_eq!(
+                b.click(&s, &p, "Reproducao_Proximo"),
+                vec!["evento:1".to_owned()]
+            );
+            assert_eq!(
+                b.click(&s, &p, "Reproducao_Anterior"),
+                vec!["evento:-1".to_owned()]
+            );
+            assert_eq!(
+                b.click(&s, &p, "Reproducao_Reiniciar"),
+                vec!["reiniciar".to_owned()]
+            );
+            assert_eq!(
+                b.click(&s, &p, "Botao_Parar"),
+                vec!["modo:editar".to_owned()]
+            );
+            assert!(b.reg.request("Reproducao_Velocidade", "10x"));
+            assert_eq!(b.frame(&s, &p, vec![]), vec!["velocidade:10".to_owned()]);
+        }
+        // While it runs, the button pauses.
+        let mut b = Bar::new(1600.0);
+        let run = PlayView {
+            playing: true,
+            ..loaded()
+        };
+        b.settle(&s, &run);
+        assert_eq!(b.reg.get("Reproducao_Play").unwrap().text, "Pausar");
+    }
+
+    #[test]
+    fn the_menus_open_and_their_items_act() {
+        let mut b = Bar::new(1600.0);
+        let (s, p) = (state(), PlayView::default());
+        b.settle(&s, &p);
+        b.click(&s, &p, "Menu_Arquivo");
+        for name in [
+            "Arquivo_novo",
+            "Arquivo_abrir",
+            "Arquivo_salvar",
+            "Arquivo_salvar_como",
+            "Arquivo_gravar_replay",
+            "Arquivo_configuracoes",
+        ] {
+            assert!(b.reg.get(name).is_some(), "{name}: {:?}", b.reg.names());
+        }
+        assert!(
+            !b.reg.get("Arquivo_gravar_replay").unwrap().enabled,
+            "only in Simular"
+        );
+        assert_eq!(
+            b.click(&s, &p, "Arquivo_salvar_como"),
+            vec!["salvar_como".to_owned()]
+        );
+        b.settle(&s, &p);
+        assert!(b.reg.get("Arquivo_novo").is_none(), "the click closes it");
+        b.click(&s, &p, "Menu_Exibir");
+        assert_eq!(
+            b.reg.get("Grade_Encaixe").and_then(|w| w.checked),
+            Some(true)
+        );
+        assert_eq!(
+            b.click(&s, &p, "Grade_Encaixe"),
+            vec!["grade:desligar".to_owned()]
+        );
+        assert_eq!(
+            b.click(&s, &p, "Ligacoes_operadores"),
+            vec!["ligacoes:operadores:desligar".to_owned()]
+        );
+        assert_eq!(
+            b.click(&s, &p, "Exibir_enquadrar"),
+            vec!["enquadrar".to_owned()]
+        );
+        b.settle(&s, &p);
+        b.click(&s, &p, "Menu_Simulacao");
+        assert!(
+            !b.reg.get("Simulacao_parar").unwrap().enabled,
+            "nothing running"
+        );
+        assert_eq!(
+            b.click(&s, &p, "Simulacao_executar"),
+            vec!["executar".to_owned()]
+        );
+        b.settle(&s, &p);
+        b.click(&s, &p, "Menu_Analise");
+        assert_eq!(
+            b.click(&s, &p, "Analisar_fluxos"),
+            vec!["analisar:fluxos".to_owned()]
+        );
+        b.settle(&s, &p);
+        b.click(&s, &p, "Menu_Ajuda");
+        assert_eq!(b.click(&s, &p, "Ajuda_atalhos"), vec!["atalhos".to_owned()]);
+        b.settle(&s, &p);
+        b.click(&s, &p, "Menu_Editar");
+        assert!(
+            !b.reg.get("Editar_desfazer").unwrap().enabled,
+            "nothing to undo"
+        );
+        assert_eq!(
+            b.click(&s, &p, "Organizar_duplicar"),
+            vec!["organizar:duplicar".to_owned()]
+        );
     }
 
     #[test]
     fn steps_print_without_zeros() {
         assert_eq!(trim(1.0), "1");
         assert_eq!(trim(0.25), "0.25");
+    }
+
+    /// With `UTSIM_CAPTURAS=<pasta>`: pictures of the top of the window.
+    #[test]
+    fn bar_pictures() {
+        let Some(d) = std::env::var_os("UTSIM_CAPTURAS") else {
+            return;
+        };
+        let d = std::path::PathBuf::from(d);
+        std::fs::create_dir_all(&d).unwrap();
+        let sim = BarState {
+            editing: false,
+            ..state()
+        };
+        for (file, width, s, p) in [
+            (
+                "barra_editar_1600.png",
+                1600.0,
+                state(),
+                PlayView::default(),
+            ),
+            (
+                "barra_editar_1280.png",
+                1280.0,
+                state(),
+                PlayView::default(),
+            ),
+            ("barra_simular_1600.png", 1600.0, sim.clone(), loaded()),
+            ("barra_simular_1280.png", 1280.0, sim, loaded()),
+        ] {
+            let ctx = Context::default();
+            utsim_ui_tema::install(&ctx);
+            let size = Vec2::new(width, 120.0);
+            let mut cap = utsim_ui_tema::captura::Captura::new(ctx, size);
+            let mut reg = Registry::default();
+            let mut mem = BarMemory::default();
+            let img = cap.imagem(4, |ui| {
+                reg.begin_frame();
+                let mut out = Vec::new();
+                show(ui, &s, &p, &mut mem, &mut reg, &mut out);
+            });
+            img.salvar_png(&d.join(file)).unwrap();
+        }
     }
 }

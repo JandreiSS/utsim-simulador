@@ -1144,7 +1144,7 @@ pub fn palette_model(id: &str) -> Option<Model> {
 
 /// The keyboard and mouse shortcuts of the Godot editor, as the "Atalhos" window shows
 /// them (shortcut, what it does).
-pub fn shortcuts() -> [(&'static str, &'static str); 41] {
+pub fn shortcuts() -> [(&'static str, &'static str); 45] {
     [
         (
             tx("godot-document-clique"),
@@ -1235,6 +1235,13 @@ pub fn shortcuts() -> [(&'static str, &'static str); 41] {
         ),
         ("G", tx("godot-document-liga_ou_desliga_o_encaixe")),
         ("Tab", tx("godot-document-alterna_entre_editar_e_simular")),
+        ("F5", tx("godot-document-executa_a_simulacao_ou_pausa")),
+        ("Shift + F5", tx("godot-document-para_a_simulacao_e_volta")),
+        ("F6", tx("godot-document-volta_o_relogio_ao_inicio")),
+        (
+            "F10 / Shift + F10",
+            tx("godot-document-vai_ao_proximo_evento_ou"),
+        ),
         ("F1", tx("godot-document-mostra_ou_esconde_esta_janela")),
         ("Ctrl + A", tx("godot-document-seleciona_todos_os_objetos")),
         ("Ctrl + C", tx("godot-document-copia_a_selecao")),

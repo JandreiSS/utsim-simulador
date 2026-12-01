@@ -114,6 +114,8 @@ var _pending := Callable()
 var close_hook := Callable()
 ## The replications of Simular (the field of the Simular panel).
 var _run_reps := 5
+## Executar (F5) from Editar: the playback starts by itself when the run ends.
+var _autoplay := false
 ## The run shown in Resultados (`UtsimResults`), and the job running now (`UtsimJob`).
 var results: Object
 var job: Object
@@ -661,6 +663,16 @@ func _run_step(p: Dictionary) -> bool:
 			seek(float(p["x"]), true)
 		"reproduzir":
 			set_playing(not playing)
+		"executar":
+			if mode == "simular":
+				set_playing(not playing)
+			else:
+				_autoplay = true
+				if not set_mode("simular"):
+					_autoplay = false
+		"evento":
+			if mode == "simular" and ui.clock_step(int(p["n"])):
+				_apply_clock(true)
 		"relogio":
 			_apply_clock(true)
 		"fluxos_tempo":
@@ -1310,6 +1322,7 @@ func set_mode(which: String) -> bool:
 		return simulate(_run_reps)
 	set_playing(false)
 	stop_walk()
+	_autoplay = false
 	mode = "editar"
 	playing_replay = false
 	if ui != null:
@@ -1417,6 +1430,9 @@ func _show_playback() -> void:
 		follow_name = ui.camera_pick(follow_name, cena.blocks)
 	_sync_sim()
 	seek(0.0, true)
+	if _autoplay:
+		_autoplay = false
+		set_playing(true)
 
 
 ## A new run to show (`UtsimResults`): the summary on the left and the Resultados panel.

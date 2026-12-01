@@ -97,7 +97,7 @@ impl Relogio {
         alvo >= 0.0 && self.ir(alvo)
     }
 
-    /// Applies an action of the playback bar (`reproduzir`, `velocidade:<s>`,
+    /// Applies an action of the run controls (`reproduzir`, `reiniciar`, `velocidade:<s>`,
     /// `tempo:<t>`; `evento:<±1>` is resolved by the caller, which knows the events).
     pub fn acao(&mut self, what: &str, simulando: bool) -> Efeito {
         let (verb, arg) = what.split_once(':').unwrap_or((what, ""));
@@ -111,6 +111,15 @@ impl Relogio {
                     self.velocidade(s);
                 }
                 Efeito::Estado
+            }
+            // Reiniciar: paused, back at the start.
+            "reiniciar" => {
+                self.playing = false;
+                if self.ir(0.0) {
+                    Efeito::Salto
+                } else {
+                    Efeito::Estado
+                }
             }
             "tempo" => match arg.parse::<f64>() {
                 Ok(x) if self.ir(x) => Efeito::Salto,
@@ -166,6 +175,16 @@ mod tests {
         assert_eq!(r.acao("tempo:-3", true), Efeito::Salto);
         assert_eq!(r.t, 0.0);
         assert_eq!(r.acao("modo:editar", true), Efeito::Nenhum);
+        // Reiniciar pauses and goes back to the start.
+        r.acao("tempo:40", true);
+        r.acao("reproduzir", true);
+        assert_eq!(r.acao("reiniciar", true), Efeito::Salto);
+        assert_eq!((r.t, r.playing), (0.0, false));
+        assert_eq!(
+            Relogio::default().acao("reiniciar", true),
+            Efeito::Estado,
+            "no replication"
+        );
     }
 
     #[test]

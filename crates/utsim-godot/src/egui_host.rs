@@ -430,7 +430,7 @@ impl Host {
             props_out.clear();
             panels.clear();
             let screen = ui.max_rect();
-            ui_bar::show(ui, bar, mem, reg, &mut actions);
+            ui_bar::show(ui, bar, play, mem, reg, &mut actions);
             ui_bottom::show_status(ui, status, reg, &mut actions);
             let below = ui.available_rect_before_wrap();
             panels.push(Rect::from_min_max(
@@ -730,7 +730,7 @@ mod tests {
         let c = h.central_pixels();
         assert_eq!(c[0], 0.0);
         assert!(
-            (c[1] - utsim_ui_tema::sizes::BAR_HEIGHT).abs() <= 1.5,
+            (c[1] - (ui_bar::MENU_HEIGHT + utsim_ui_tema::sizes::BAR_HEIGHT)).abs() <= 1.5,
             "{c:?}"
         );
         assert_eq!(c[2], 1600.0);
@@ -915,7 +915,9 @@ mod tests {
                 "{size:?}: {meshes} malhas, {vertices} vértices"
             );
             let c = h.central_pixels();
-            assert!(c[1] > 40.0 && c[1] < 50.0, "{c:?}");
+            // The menu line and the toolbar.
+            let top = ui_bar::MENU_HEIGHT + utsim_ui_tema::sizes::BAR_HEIGHT;
+            assert!((c[1] - top).abs() < 2.0, "{c:?}");
         }
     }
 

@@ -42,19 +42,32 @@ Um modelo sem posições (tudo em 0, 0, 0) ganha um layout automático ao abrir.
 | **Fluxos** | abre o painel da lógica do usuário ([Fluxos de tokens](fluxos-e-scripts.md)) |
 | **Visual: simples / realista** | troca as formas simples pelos modelos 3D da biblioteca ([3D realista](visual-3d.md)) |
 
-### A barra superior do UTSim 3D (prévia)
+### A linha de menus e a faixa de ferramentas do UTSim 3D
 
-Na nova interface 3D (`utsim-3d`), a barra superior é organizada em grupos, da esquerda para a direita:
+No UTSim 3D (`utsim-3d`), o alto da janela tem duas linhas. A de cima é a **linha de menus**, com todos os comandos e os seus atalhos; o nome do modelo fica à direita dela (com `*` quando há mudanças não salvas; o arquivo aparece ao parar o mouse sobre ele).
+
+| Menu | Comandos |
+|---|---|
+| Arquivo | **Novo** (`Ctrl+N`), **Abrir…** (`Ctrl+O`, modelos `.ron` e replays `.json`), **Salvar** (`Ctrl+S`), **Salvar como…** (`Ctrl+Shift+S`), **Gravar replay…** (no Simular) e **Configurações…** |
+| Editar | **Desfazer** (`Ctrl+Z`), **Refazer** (`Ctrl+Y`), recortar, copiar, colar, duplicar, excluir, selecionar tudo, e os submenus **Alinhar** e **Distribuir** |
+| Exibir | **Encaixar na grade** (`G`) e o **Passo da grade**, as **Conexões na vista 3D** (as linhas de equipe e de pedido) e **Enquadrar tudo** (`Home`) |
+| Simulação | **Executar** ou **Pausar** (`F5`), **Reiniciar** (`F6`), **Passo** (`F10`), **Passo anterior** (`Shift+F10`), **Parar** (`Shift+F5`) e **Executar de novo** |
+| Análise | **Resultados**, **PERT/CPM** (da seleção; com dois objetos, de um até o outro), as variantes do PERT/CPM e os **Fluxos de tokens** |
+| Ajuda | **Atalhos** (`F1`), **Desempenho** (`F3`) e o **Modo missão (UTSim Ensino)** |
+
+Um clique num interruptor do menu Exibir (a grade, as conexões) deixa o menu aberto; um comando o fecha.
+
+A de baixo é a **faixa de ferramentas**, com o que se usa o tempo todo:
 
 | Grupo | Controles |
 |---|---|
-| Arquivo | **Novo** (`Ctrl+N`), **Abrir…** (`Ctrl+O`, modelos `.ron` e replays `.json`), **Salvar** (`Ctrl+S`), **Salvar como…** (`Ctrl+Shift+S`) |
-| Editar | **Desfazer** (`Ctrl+Z`), **Refazer** (`Ctrl+Y`) e o menu **Organizar** (alinhar, distribuir, copiar, recortar, colar, duplicar, excluir, selecionar tudo) |
-| Modos | **Editar \| Simular** (`Tab` alterna) e, no Editar, as ferramentas **Selecionar \| Conectar \| Rede \| Corredor** (`Esc`, `L`, `N`, `C`) |
-| Vista | **Grade** (encaixe, `G`) com o passo ao lado e **Atalhos** (`F1`) |
-| Análise | **Resultados**, **PERT/CPM** (da seleção; com dois objetos, de um até o outro) e, na seta ao lado, as variantes do PERT/CPM e os **Fluxos de tokens** |
+| Arquivo | **Novo**, **Abrir…** e **Salvar** |
+| Histórico | **Desfazer** e **Refazer** (só no Editar) |
+| Modos | **Editar \| Simular** (`Tab` alterna) e, no Editar, as ferramentas **Selecionar \| Conectar \| Rede \| Corredor \| Zona \| Equipe** (`Esc`, `L`, `N`, `C`, `Z`, `E`) |
+| Simulação | No Editar, **▶ Executar** (`F5`): roda as replicações e já começa a reproduzir a primeira. No Simular: **Reiniciar** (`F6`, pausa e volta o relógio ao início), **◀ Passo** e **Passo ▶** (o evento anterior e o próximo, `Shift+F10` e `F10`), **▶ Executar** ou **Pausar** (`F5` ou `Espaço`), **Parar** (`Shift+F5`, volta ao Editar), a **velocidade** e o **relógio** |
+| Análise | **Resultados** e **PERT/CPM** |
 
-O nome do modelo fica à direita (com `*` quando há mudanças não salvas; o arquivo aparece ao parar o mouse sobre ele). No Simular, os grupos que só servem para editar saem da barra. Numa janela estreita, os grupos que não cabem vão para o menu **Mais**, no fim da barra, em vez de serem cortados. A roda do mouse sobre a barra (e sobre qualquer painel) nunca aproxima a câmera, e os atalhos de teclado valem sempre, exceto enquanto você digita num campo.
+O **relógio** mostra o tempo atual sobre o tempo de parada (`t = 12.50 / 480.00`), na unidade de tempo do modelo. Clicar em **Simular** roda as replicações e deixa a reprodução pausada no início; **Executar** faz o mesmo e já começa a reproduzir. Numa janela estreita, os grupos que também estão num menu (PERT/CPM, Arquivo, Histórico) saem da faixa, nessa ordem, em vez de serem cortados. A roda do mouse sobre a barra (e sobre qualquer painel) nunca aproxima a câmera, e os atalhos de teclado valem sempre, exceto enquanto você digita num campo.
 
 ### Os painéis do UTSim 3D (prévia)
 
@@ -63,7 +76,7 @@ O painel da esquerda muda com o modo.
 - **No Editar**, em cima fica a **Biblioteca**, com os objetos por categoria e o ícone de cada um. Clique numa entrada (ela fica marcada) e depois clique no chão para colocar; ou arraste a entrada até o chão e solte onde o objeto deve ficar. Soltar sobre um painel cancela a colocação. Embaixo fica a lista **Objetos**, com a caixa de busca (por nome ou tipo; o `×` limpa a busca). Um clique seleciona e um duplo clique enquadra o objeto. Objetos com problema aparecem em vermelho e com aviso em amarelo (o número aparece ao parar o mouse sobre eles). No pé do painel fica a caixa **Mostrar obstáculos e folgas**.
 - **No Simular**, em cima ficam as **Replicações** (digite o número e tecle Enter, ou use `−` e `+`) e o botão **Simular de novo**. Logo abaixo vêm a linha de situação e a lista de **Blocos**: um clique foca o bloco na órbita e é o bloco que as câmeras Seguir, Primeira pessoa e Do recurso acompanham. Depois vêm o menu **Câmera**, os botões **Fluxos** e **Gravar replay** e as caixas **Rótulos** e **Sombras**. No pé fica o resumo da rodada, com o gargalo em laranja e as saídas de cada bloco. A tabela completa fica em **Resultados**.
 
-A **barra de status**, no pé da janela, mostra o que acabou de acontecer. Quando o texto não cabe, ele termina em "…" e aparece inteiro ao parar o mouse sobre ele. Enquanto uma rodada ou análise corre, a barra mostra o progresso e o botão **Cancelar**. No Simular, a **barra de reprodução** fica logo acima dela, sobre a vista: **◀ evento**, **Reproduzir** (ou **Pausar**, também com `Espaço`), **evento ▶**, a velocidade, a linha do tempo (clique ou arraste para ir a um instante) e o tempo atual sobre o fim.
+A **barra de status**, no pé da janela, mostra o que acabou de acontecer. Quando o texto não cabe, ele termina em "…" e aparece inteiro ao parar o mouse sobre ele. Enquanto uma rodada ou análise corre, a barra mostra o progresso e o botão **Cancelar**. No Simular, a **linha do tempo** fica logo acima dela, sobre a vista: clique ou arraste para ir a um instante. Os botões da simulação e o relógio ficam na faixa de ferramentas, no alto.
 
 No painel de propriedades, um rótulo que não cabe na coluna quebra em duas linhas, e a coluna de rótulos cresce com o painel. Um rótulo nunca é cortado sem que o texto inteiro apareça ao parar o mouse sobre ele.
 
@@ -150,7 +163,10 @@ Depois de **▶ Simular**, o visualizador toca a rodada gravada.
 
 | Ação | Como |
 |---|---|
-| Reproduzir e pausar | `Espaço` |
+| Executar e pausar | `Espaço` ou `F5` |
+| Reiniciar (voltar ao início) | `F6` |
+| Passo: próximo evento e evento anterior | `F10` e `Shift+F10` |
+| Parar e voltar ao Editar | `Shift+F5` |
 | Velocidade | `+` e `-` |
 | Evento anterior e seguinte | `←` e `→` |
 | Estatísticas de um objeto | clique nele |

@@ -18,7 +18,8 @@ pub struct KeyContext {
 /// Actions: `desfazer`, `refazer`, `salvar`, `salvar_como`, `abrir`, `novo`,
 /// `organizar:<copiar|recortar|colar|duplicar>`, `selecionar_tudo`, `atalhos`,
 /// `desempenho`, `modo:alternar`, `enquadrar` (Home; F in Editar), `andar` (F in Simular:
-/// the free first-person camera), `reproduzir`, `excluir`, `cancelar`,
+/// the free first-person camera), `reproduzir`, `executar` (F5), `parar` (Shift+F5),
+/// `reiniciar` (F6), `evento:<±1>` (F10, Shift+F10), `excluir`, `cancelar`,
 /// `painel_vivo_fechar` (Esc in Simular),
 /// `mover:<dx>:<dy>`, `girar:<graus>` (the selection, counter-clockwise seen from above),
 /// `ferramenta:<nome>` (the tool, or `selecionar` when it is already
@@ -48,6 +49,12 @@ pub fn key_action(keycode: i64, ctrl: bool, shift: bool, ctx: &KeyContext) -> Op
     match key {
         Key::F1 => return s("atalhos"),
         Key::F3 => return s("desempenho"),
+        // The run: F5 runs (in Simular, runs or pauses), Shift+F5 stops (back to Editar),
+        // F6 goes back to the start, F10 steps to the next event (Shift: the previous).
+        Key::F5 if shift && !ctx.editing => return s("parar"),
+        Key::F5 if !shift => return s("executar"),
+        Key::F6 if !ctx.editing => return s("reiniciar"),
+        Key::F10 if !ctx.editing => return s(if shift { "evento:-1" } else { "evento:1" }),
         Key::Tab => return s("modo:alternar"),
         Key::Home => return s("enquadrar"),
         Key::F if ctx.editing => return s("enquadrar"),

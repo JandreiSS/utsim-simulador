@@ -831,7 +831,7 @@ func _accept_dialog(path: String, k: int) -> void:
 ## `posicao` ({objeto, x, y, tolerancia}: model plan coordinates), `arquivo` ({caminho,
 ## contem: [...]}), `igual_a` ({arquivo, modelo}: the saved file holds the same model as
 ## the reference, comments and formatting aside; each difference is a failure),
-## `status_contem` (text), `reproduzindo` (bool), `tempo_maior_que`, `pode_desfazer`,
+## `status_contem` (text), `reproduzindo` (bool), `tempo_maior_que`, `tempo_no_maximo`, `pode_desfazer`,
 ## `pode_refazer`, `ferramenta`, `ligando` (the origin of a connection being made, or ""),
 ## `zonas` (count), `zona_selecionada` (name), `zona_def` ({nome, tipo, nivel, epi, pontos,
 ## x0, y0}: a risk zone of the document, model plan), `ligacao_selecionada` (`[de, para]`, or []), `janela_valores` ({aberta, linhas,
@@ -1012,6 +1012,8 @@ func _check(c: Dictionary, k: int) -> void:
 				report.call("reproduzindo", _main.playing == bool(want), str(_main.playing))
 			"tempo_maior_que":
 				report.call("tempo > %s" % want, _main.t > float(want), str(_main.t))
+			"tempo_no_maximo":
+				report.call("tempo <= %s" % [want], _main.t <= float(want), str(_main.t))
 			"rede":
 				var got: Dictionary = _main.editor.rede.counts()
 				for key2 in want:
