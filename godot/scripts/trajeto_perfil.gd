@@ -19,6 +19,9 @@ const TEXT := Color(0.85, 0.87, 0.90)
 signal node_height(index: int, height: float)
 
 var route: Dictionary = {}
+## The line over the profile (name, length and how to drag), in the language of now: set by
+## `trajeto.gd`, which has the texts.
+var title := ""
 ## Per point of the real line: (distance in plan, height); per node: its point.
 var _pts := PackedVector2Array()
 var _node_at := PackedInt32Array()
@@ -126,8 +129,7 @@ func _draw() -> void:
 				var pct := (q.y - p.y) / run * 100.0
 				var mid := _to_screen((p + q) * 0.5)
 				draw_string(font, mid + Vector2(-16, 16), "%s %%" % _num(pct, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, TEXT)
-	draw_string(font, Vector2(PAD, 16), "Perfil de %s: %s m · arraste um nó para cima ou para baixo (Shift: 1 cm)" % [
-		route["name"], _num(float(route["length"]))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
+	draw_string(font, Vector2(PAD, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
 
 
 func _gui_input(event: InputEvent) -> void:

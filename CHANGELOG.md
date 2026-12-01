@@ -28,5 +28,6 @@ As mudanças deste repositório ficam registradas aqui. O histórico de antes da
 - Repositório próprio, separado do monorepo da família UTSim; usa a família pela tag v0.1.0.
 
 ### Corrigido
+- UTSim 3D, esteiras e caminhos desenhados por nós: com dois nós vizinhos selecionados, Del pergunta se apaga o trecho entre eles (como o botão "Apagar o trecho entre os nós"), só os dois nós, ou nada. Antes apagava os nós sem perguntar. Os textos que ainda saíam só em português passam a seguir a língua da interface: o tipo de encaixe na barra de estado, a leitura ao desenhar (trecho, total, acima do máximo, digitado) e ao arrastar (posição, giro, eixo travado), o resumo do trajeto no painel e o título do perfil. Um teste confere que todas as entradas da Biblioteca de objetos têm nome nas 5 línguas.
 - UTSim 3D: a lista "Regra de saída" mostrava o código interno da opção (`godot-opcao-primeira-livre`) no lugar do texto.
 - UTSim 3D: com a interface em inglês, espanhol, francês ou italiano, o gesto de conectar dois objetos era tratado como o de desconectar, porque a decisão lia o começo do texto em português. Agora ela vem do próprio gesto.

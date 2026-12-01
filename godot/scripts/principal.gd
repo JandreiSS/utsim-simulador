@@ -109,6 +109,8 @@ var _grid_color := Color(0.22, 0.24, 0.28)
 var _perf_on := false
 var _revision := -1
 var _pending := Callable()
+## The second answer of a question with three buttons (`ask`): the one whose action is `outra`.
+var _pending_alt := Callable()
 ## What closing the window does once it may close (the roteiros put a check here instead
 ## of quitting); empty: quit.
 var close_hook := Callable()
@@ -579,9 +581,13 @@ func _run_step(p: Dictionary) -> bool:
 			redo()
 		"dialogo":
 			var go := _pending
+			var alt := _pending_alt
 			_pending = Callable()
+			_pending_alt = Callable()
 			if on and go.is_valid():
 				go.call()
+			elif s == "outra" and alt.is_valid():
+				alt.call()
 		"atalhos":
 			toggle_shortcuts()
 		"vivo_janela":
@@ -807,6 +813,17 @@ func _data_step(what: String, path: String, draft_json: String) -> void:
 # ---------------------------------------------------------------------------
 # Document
 # ---------------------------------------------------------------------------
+
+
+## A question in a modal dialog: `dialog` is what `ui.show_dialog` takes (`name`, `title`,
+## `text`, `buttons` as `[name, label, action]`). The button with action `sim` runs `yes`,
+## the one with `outra` runs `other`; any other (and Esc, the last button) runs nothing.
+func ask(dialog: Dictionary, yes: Callable, other := Callable()) -> void:
+	if ui == null:
+		return
+	_pending = yes
+	_pending_alt = other
+	ui.show_dialog(JSON.stringify(dialog))
 
 
 func _confirm_discard(then: Callable) -> void:

@@ -1424,6 +1424,42 @@ mod tests {
         definir_nesta_thread(None);
     }
 
+    /// Every entry of the library has its name in every language: none shows the key, none
+    /// stays "Espera" (the old Portuguese name of the queue), and in English only the words
+    /// that are the same in both (AGV, Rack) keep the Portuguese label (Spanish shares many
+    /// with Portuguese, so it is not compared).
+    #[test]
+    fn every_library_entry_is_named_in_every_language() {
+        use utsim_idiomas::{Idioma, definir_nesta_thread};
+        let p = palette();
+        definir_nesta_thread(Some(Idioma::PtBr));
+        let pt: Vec<String> = p.iter().map(|e| library_label(e.id, e.label)).collect();
+        let mut same_in_english = Vec::new();
+        for lang in Idioma::TODOS {
+            definir_nesta_thread(Some(lang));
+            for (e, pt) in p.iter().zip(&pt) {
+                let l = library_label(e.id, e.label);
+                assert!(!l.trim().is_empty(), "{lang:?} {}", e.id);
+                assert!(
+                    !l.starts_with("paleta-") && !l.starts_with("godot-"),
+                    "{lang:?} {}: {l}",
+                    e.id
+                );
+                assert_ne!(l, "Espera", "{lang:?} {}", e.id);
+                if lang == Idioma::En && &l == pt {
+                    same_in_english.push(l);
+                }
+            }
+        }
+        definir_nesta_thread(None);
+        assert!(
+            same_in_english
+                .iter()
+                .all(|l| ["AGV", "Rack"].contains(&l.as_str())),
+            "{same_in_english:?}"
+        );
+    }
+
     #[test]
     fn the_wait_is_one_entry_and_its_policy_chooses_lifo_or_a_priority() {
         let p = palette();

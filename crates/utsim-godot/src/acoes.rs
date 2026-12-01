@@ -31,8 +31,10 @@ pub enum Passo {
     SalvarComo,
     Desfazer,
     Refazer,
+    /// The button of a dialog: its action (`descartar` or `sim` confirm, `outra` is the
+    /// second answer of a question, the rest cancel).
     Dialogo {
-        descartar: bool,
+        escolha: String,
     },
     Atalhos,
     Desempenho,
@@ -186,8 +188,9 @@ impl Passo {
             SalvarComo => "salvar_como",
             Desfazer => "desfazer",
             Refazer => "refazer",
-            Dialogo { descartar } => {
-                a.b = *descartar;
+            Dialogo { escolha } => {
+                a.b = escolha == "descartar" || escolha == "sim";
+                a.s = escolha.clone();
                 "dialogo"
             }
             Atalhos => "atalhos",
@@ -499,7 +502,7 @@ pub fn rotear(what: &str, st: &Estado) -> Vec<Passo> {
         "form" => return formulario(arg),
         "fluxos" => FluxosTempo,
         "dialogo" => Dialogo {
-            descartar: arg == "descartar",
+            escolha: arg.into(),
         },
         "atalhos" => Atalhos,
         "biblioteca" => {
@@ -777,8 +780,13 @@ mod tests {
         assert_eq!(rotear("rotulos:ligar", &s), vec![Rotulos(true)]);
         assert_eq!(
             rotear("dialogo:descartar", &s),
-            vec![Dialogo { descartar: true }]
+            vec![Dialogo {
+                escolha: "descartar".into()
+            }]
         );
+        let (op, a) = rotear("dialogo:outra", &s)[0].campos();
+        assert_eq!((op, a.b, a.s.as_str()), ("dialogo", false, "outra"));
+        assert!(rotear("dialogo:sim", &s)[0].campos().1.b);
         assert_eq!(rotear("cancelar", &s), vec![CancelarTrabalho]);
         assert_eq!(rotear("gemeo", &s), vec![Gemeo]);
         assert_eq!(

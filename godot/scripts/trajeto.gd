@@ -411,22 +411,16 @@ func _start_at(at: Vector3) -> void:
 
 
 func _what(w: String) -> String:
-	match w:
-		"linha":
-			return "na linha de outra esteira (junção em T)"
-		"porta":
-			return "encaixado na porta"
-		"no":
-			return "encaixado num nó"
-		"caminho":
-			return "encaixado no caminho"
-		"tangente":
-			return "seguindo o trecho anterior"
-		"angulo":
-			return "ângulo de 15 em 15°"
-		"grade":
-			return "na grade"
-	return "livre"
+	var key: String = {
+		"linha": "godot-gd-trajeto-encaixe-linha",
+		"porta": "godot-gd-trajeto-encaixe-porta",
+		"no": "godot-gd-trajeto-encaixe-no",
+		"caminho": "godot-gd-trajeto-encaixe-caminho",
+		"tangente": "godot-gd-trajeto-encaixe-tangente",
+		"angulo": "godot-gd-trajeto-encaixe-angulo",
+		"grade": "godot-gd-trajeto-encaixe-grade",
+	}.get(w, "godot-gd-trajeto-encaixe-livre")
+	return main.T(key)
 
 
 func drag(p: Vector2) -> void:
@@ -483,14 +477,14 @@ func drag(p: Vector2) -> void:
 			if s["what"] != "porta" and s["what"] != "no":
 				_drag_at.y = from.y
 		_press["lock"] = lock
-	var text := "X %s  Y %s  altura %s m" % [_num(_drag_at.x), _num(-_drag_at.z), _num(_drag_at.y)]
+	var text: String = main.T("godot-gd-trajeto-leitura-posicao", [_num(_drag_at.x), _num(-_drag_at.z), _num(_drag_at.y)])
 	if _press["handle"] == "girar":
-		text = "Girar %s°" % _num(float(_press.get("angle", 0.0)), 0)
+		text = main.T("godot-gd-trajeto-leitura-girar", [_num(float(_press.get("angle", 0.0)), 0)])
 	match String(_press.get("lock", "")):
 		"x":
-			text += "\neixo X travado (Ctrl)"
+			text += "\n" + main.T("godot-gd-trajeto-leitura-eixo-x")
 		"y":
-			text += "\neixo Y travado (Ctrl)"
+			text += "\n" + main.T("godot-gd-trajeto-leitura-eixo-y")
 	_readout_at(_drag_at, text, false)
 
 
@@ -878,6 +872,31 @@ func delete_selected() -> bool:
 		return true
 	if sel_nodes.is_empty():
 		return false
+	# Two neighbouring nodes are a segment: ask whether the segment goes (as the panel's
+	# button) or the two nodes; Cancelar (or Esc) keeps everything.
+	var count := (_route(sel_name, sel_path).get("nodes", PackedVector3Array()) as PackedVector3Array).size()
+	if sel_nodes.size() == 2 and absi(sel_nodes[0] - sel_nodes[1]) == 1 and count > 2:
+		var k := mini(sel_nodes[0], sel_nodes[1])
+		main.ask({"name": "Dialogo_ApagarTrecho",
+			"title": main.T("godot-gd-trajeto-pergunta-titulo"),
+			"text": main.T("godot-gd-trajeto-pergunta-texto", [k + 1, k + 2, sel_name]),
+			"buttons": [
+				["Dialogo_ApagarTrecho_Sim", main.T("godot-gd-trajeto-pergunta-trecho"), "sim"],
+				["Dialogo_ApagarTrecho_Nos", main.T("godot-gd-trajeto-pergunta-nos"), "outra"],
+				["Dialogo_ApagarTrecho_Cancelar", main.T("godot-gd-trajeto-pergunta-cancelar"), "voltar"]]},
+			_cut_selected_segment, _remove_selected_nodes)
+		return true
+	_remove_selected_nodes()
+	return true
+
+
+## The answer "Apagar o trecho" of Del's question: as the panel's button.
+func _cut_selected_segment() -> void:
+	form("trajeto_apagar_trecho", "")
+
+
+## Del on the selected nodes: each one goes (a route keeps at least two).
+func _remove_selected_nodes() -> void:
 	var nodes := Array(sel_nodes)
 	nodes.sort()
 	nodes.reverse()
@@ -891,7 +910,6 @@ func delete_selected() -> bool:
 		main.set_status(main.T("godot-gd-trajeto-no_s_removido_s", [done]))
 	else:
 		main.set_status(main.T("godot-gd-trajeto-nao_removeu", [tr.last_error()]))
-	return true
 
 
 func _status_node() -> void:
@@ -932,10 +950,11 @@ func panel() -> Array:
 		return rows
 	var nodes: PackedVector3Array = r["nodes"]
 	var rs: PackedFloat64Array = r["radii"]
-	var info := "%d nós, %s m" % [nodes.size(), _num(float(r["length"]))]
+	var info: String = main.T("godot-gd-trajeto-resumo-caminho", [nodes.size(), _num(float(r["length"]))])
 	if not sel_path:
-		info += ", %s s de passagem a %s m/s, cabem %d" % [_num(float(r["transit"]), 1), _num(float(r["speed"])), int(r["capacity"])]
-	rows.append({"kind": "info", "name": "Trajeto_Resumo", "text": info + "."})
+		info = main.T("godot-gd-trajeto-resumo-esteira", [nodes.size(), _num(float(r["length"])),
+			_num(float(r["transit"]), 1), _num(float(r["speed"])), int(r["capacity"])])
+	rows.append({"kind": "info", "name": "Trajeto_Resumo", "text": info})
 	rows.append({"kind": "info", "name": "Trajeto_Inclinacao", "text": main.T("godot-gd-trajeto-maior_inclinacao_maximo", [_num(float(r["max_degrees"]), 1), _num(float(r["limit"]), 1)])})
 	if r["too_steep"]:
 		rows.append({"kind": "warning", "name": "Trajeto_Ingreme", "text": main.T("godot-gd-trajeto-acima-maximo") if not sel_path else main.T("godot-gd-trajeto-rampa-ingreme")})
@@ -1168,6 +1187,7 @@ func _update_profile() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_perfil.size = Vector2(minf(560.0, vp.x * 0.45), 180.0)
 	_perfil.position = Vector2(300.0, vp.y - _perfil.size.y - 48.0)
+	_perfil.title = main.T("godot-gd-trajeto-perfil-titulo", [String(r["name"]), _num(float(r["length"]))])
 	_perfil.show_route(r, sel_nodes)
 
 
@@ -1324,13 +1344,13 @@ func _draw_drawing(e: EditorUtsim) -> void:
 	if cursor != null:
 		var pv: Dictionary = tr.previa(mode, points[points.size() - 1], cursor)
 		steep = pv["too_steep"]
-		text = "Trecho %s m · %s° (%s %%)\nTotal %s m · altura %s m" % [_num(float(pv["length"])),
-			_num(float(pv["degrees"]), 1), _num(float(pv["percent"]), 1),
-			_num(float(draft["length"])), _num((cursor as Vector3).y)]
+		text = main.T("godot-gd-trajeto-leitura-trecho", [_num(float(pv["length"])),
+			_num(float(pv["degrees"]), 1), _num(float(pv["percent"]), 1)])
+		text += "\n" + main.T("godot-gd-trajeto-leitura-total", [_num(float(draft["length"])), _num((cursor as Vector3).y)])
 		if steep:
-			text += "\nAcima do máximo de %s°" % _num(float(pv["limit"]), 1)
+			text += "\n" + main.T("godot-gd-trajeto-leitura-acima", [_num(float(pv["limit"]), 1)])
 		if typed != "":
-			text = "Digitado: %s m\n" % typed + text
+			text = main.T("godot-gd-trajeto-leitura-digitado", [typed]) + "\n" + text
 		_readout_at(cursor, text, steep)
 	else:
 		_readout.visible = false
