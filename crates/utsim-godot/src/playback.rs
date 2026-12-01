@@ -27,7 +27,7 @@ use crate::looks::{self, Carry, Clip, Context, Look, Source};
 use crate::modelos3d::{self, Animado, Catalogo, Pedido};
 
 mod real;
-pub use real::fase_texto;
+pub use real::{Comparacao, fase_simulada, fase_texto};
 
 /// Clips of the bridge's list: the person clips, then the driver's.
 pub const CLIPS: usize = Clip::ALL.len() + DriverClip::ALL.len();

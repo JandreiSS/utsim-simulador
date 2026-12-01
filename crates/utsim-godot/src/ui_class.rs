@@ -213,7 +213,7 @@ impl UtsimUi {
     fn action(what: GString);
 
     /// What the top bar shows: `{editing, tool, snap, step, can_undo, can_redo, title,
-    /// title_tip, links_hidden, espelho}` (missing keys keep their value).
+    /// title_tip, links_hidden, espelho, espelho_vista}` (missing keys keep their value).
     #[func]
     fn set_bar(&mut self, state: VarDictionary) {
         let mut s: BarState = self.host.bar.clone();
@@ -240,6 +240,12 @@ impl UtsimUi {
         }
         if let Some(v) = get("espelho") {
             s.espelho = v.try_to::<bool>().unwrap_or(s.espelho);
+        }
+        if let Some(v) = get("espelho_vista") {
+            s.espelho_vista = v
+                .try_to::<GString>()
+                .map(|g| g.to_string())
+                .unwrap_or(s.espelho_vista);
         }
         if let Some(v) = get("can_undo") {
             s.can_undo = v.try_to::<bool>().unwrap_or(s.can_undo);

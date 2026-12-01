@@ -148,6 +148,10 @@ var last_report := {}
 ## shows the real plant from the file `utsim gemeo … --espelho arquivo.json` writes, with
 ## the badge on top saying whether it is live (`_selo`); null when off.
 var espelho: Object = null
+## What the view shows while the mirror is on: `real` (the plant now), `simulado` (the
+## playback) or `comparar` (the playback with the real phases on the floor and the
+## differences in the labels).
+var vista_espelho := "real"
 var _espelho_relogio := 0.0
 var _espelho_dialog: FileDialog
 var _selo: PanelContainer
@@ -485,6 +489,7 @@ func _sync_bar() -> void:
 		"title_tip": "%s%s\n%s" % [doc.name(), dirty, file],
 		"links_hidden": PackedStringArray(links_hidden),
 		"espelho": espelho != null,
+		"espelho_vista": vista_espelho,
 	})
 
 
@@ -650,6 +655,8 @@ func _run_step(p: Dictionary) -> bool:
 			simulate(_run_reps)
 		"gemeo":
 			gemeo_action()
+		"espelho_vista":
+			espelho_vista(s)
 		"bloco":
 			var k := int(p["n"])
 			if k < cena.blocks.size():
@@ -1603,18 +1610,21 @@ func _process(dt: float) -> void:
 	_poll_job()
 	if playback != null and playback.carregando():
 		_poll_loading()
-	if espelho != null and cena.espelho != null:
+	if espelho != null and cena.espelho != null and vista_espelho == "real":
 		_espelho_relogio += dt
 		if ui != null and ui.clock_tick(dt):
-			# The clock played: the simulation takes the view back.
-			espelho_parar("godot-gd-espelho-saiu")
+			# The clock played: the view goes to the simulation (the mirror stays on).
+			espelho_vista("simulado")
 		else:
 			cena.apply(_espelho_relogio, dt)
-			if _frames % 6 == 0:
-				_atualizar_selo()
 	elif ui != null and ui.clock_tick(dt):
 		cena.apply(t, dt)
 		ui.flows_time(t)
+	elif espelho != null and vista_espelho == "comparar" and _frames % 6 == 0:
+		# The plant changes while the clock is paused.
+		cena.apply(t, 0.0)
+	if espelho != null and _frames % 6 == 0:
+		_atualizar_selo()
 	_frames += 1
 	if walking():
 		_walk_frame(dt)
@@ -2385,6 +2395,8 @@ func espelho_ligar(fonte: String) -> bool:
 func _espelho_entrar() -> void:
 	set_playing(false)
 	_autoplay = false
+	vista_espelho = "real"
+	cena.espelho_modo = "real"
 	cena.espelho = espelho
 	cena.apply(_espelho_relogio, 0.0, true)
 	if _selo != null:
@@ -2399,6 +2411,7 @@ func espelho_parar(motivo := "godot-gd-espelho-desligado") -> void:
 	espelho.fechar()
 	espelho = null
 	cena.espelho = null
+	vista_espelho = "real"
 	if _selo != null:
 		_selo.visible = false
 	selo_texto = ""
@@ -2406,6 +2419,27 @@ func espelho_parar(motivo := "godot-gd-espelho-desligado") -> void:
 		_apply_clock(true)
 	if motivo != "":
 		set_status(T(motivo))
+	_sync_bar()
+
+
+## Real, Simulado or Comparar (the switch on the toolbar while the mirror is on).
+func espelho_vista(vista: String) -> void:
+	if espelho == null or playback == null or mode != "simular":
+		return
+	vista_espelho = vista
+	cena.espelho_modo = vista
+	cena.espelho = null if vista == "simulado" else espelho
+	if vista == "real":
+		set_playing(false)
+		cena.apply(_espelho_relogio, 0.0, true)
+	else:
+		_apply_clock(true)
+	var textos := {
+		"real": "godot-gd-espelho-vista-real",
+		"simulado": "godot-gd-espelho-vista-simulado",
+		"comparar": "godot-gd-espelho-vista-comparar",
+	}
+	set_status(T(textos.get(vista, "godot-gd-espelho-vista-real")))
 	_sync_bar()
 
 

@@ -16,7 +16,7 @@
 		{"clicar": {"controle": "Menu_Simulacao"}},
 		{"clicar": {"controle": "Simulacao_gemeo"}},
 		{"conferir": {"modo": "simular", "espelho": {"ligado": false}, "status_contem": "Espelho do gêmeo desligado"}},
-		{"nota": "Ligado de novo, Executar (F5) toca a simulação e desliga o espelho."},
+		{"nota": "Ligado de novo, Executar (F5) toca a simulação: a vista vai para Simulado e o espelho continua ligado."},
 		{"clicar": {"controle": "Menu_Simulacao"}},
 		{"clicar": {"controle": "Simulacao_gemeo"}},
 		{"dialogo": "../../examples/gemeo/espelho-exemplo.json"},
@@ -24,6 +24,23 @@
 		{"conferir": {"espelho": {"situacao": "encerrado"}}},
 		{"tecla": "f5"},
 		{"esperar_s": 0.5},
-		{"conferir": {"reproduzindo": true, "espelho": {"ligado": false}}}
+		{"conferir": {"reproduzindo": true, "espelho": {"ligado": true, "vista": "simulado"}}},
+		{"conferir": {"visivel": ["Espelho_Real", "Espelho_Simulado", "Espelho_Comparar"]}},
+		{"nota": "Comparar: a simulação no instante 0 (máquina parada, fila vazia) com a fábrica do arquivo (máquina operando, 5 na fila) mostra as diferenças nos rótulos e a fase real no piso."},
+		{"tecla": "f5"},
+		{"clicar": {"controle": "Espelho_Comparar"}},
+		{"clicar": {"controle": "Reproducao_Reiniciar"}},
+		{"esperar_s": 0.3},
+		{"conferir": {"reproduzindo": false, "espelho": {"vista": "comparar", "comparar": {"objeto": "maquina", "contem": "real: operando · modelo: parada"}}}},
+		{"conferir": {"espelho": {"comparar": {"objeto": "fila", "contem": "real: 5", "marca": false}}}},
+		{"capturar": "g4_gemeo_espelho_02_comparar"},
+		{"nota": "O menu Simulação tem as mesmas três vistas; Real volta à fábrica e pausa o relógio."},
+		{"clicar": {"controle": "Menu_Simulacao"}},
+		{"conferir": {"visivel": ["Simulacao_Espelho_Real", "Simulacao_Espelho_Simulado", "Simulacao_Espelho_Comparar"]}},
+		{"clicar": {"controle": "Simulacao_Espelho_Real"}},
+		{"conferir": {"reproduzindo": false, "espelho": {"vista": "real", "situacao": "encerrado", "itens": {"objeto": "fila", "quantos": 5}}}},
+		{"nota": "Parar volta ao Editar e desliga o espelho."},
+		{"clicar": {"controle": "Botao_Parar"}},
+		{"conferir": {"modo": "editar", "espelho": {"ligado": false}}}
 	]
 }

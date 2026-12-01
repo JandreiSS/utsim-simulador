@@ -1013,9 +1013,21 @@ func _check(c: Dictionary, k: int) -> void:
 			"espelho":
 				# {"situacao", "selo_contem", "rotulo": {"objeto", "contem"}, "cor": {"objeto",
 				# "fase"}, "itens": {"objeto", "quantos"}}: the digital twin's mirror in the view.
-				var on: bool = _main.espelho != null and _main.cena.espelho != null
+				var on: bool = _main.espelho != null
 				report.call("espelho ligado", on == want.get("ligado", true), str(on))
-				if on:
+				if want.has("vista"):
+					report.call("vista do espelho", _main.vista_espelho == want["vista"], _main.vista_espelho)
+				if want.has("comparar"):
+					# {"objeto", "contem", "marca"}: the label of the block in the view Comparar,
+					# and (unless `marca` is false: a block without a phase) its floor mark.
+					var cena: CenaUtsim = _main.cena
+					var i: int = cena.block_index(String(want["comparar"]["objeto"]))
+					var txt: String = str(cena._last_label[i]) if i >= 0 else ""
+					report.call("rótulo comparado de %s" % want["comparar"]["objeto"], txt.contains(want["comparar"]["contem"]), txt)
+					if want["comparar"].get("marca", true):
+						var pad: MeshInstance3D = cena._pads.get(i)
+						report.call("marca da fase real em %s" % want["comparar"]["objeto"], pad != null and pad.visible, str(pad))
+				if on and _main.vista_espelho == "real":
 					var l: Dictionary = _main.espelho.leitura()
 					if want.has("situacao"):
 						report.call("situação do espelho", l["situacao"] == want["situacao"], str(l["situacao"]))

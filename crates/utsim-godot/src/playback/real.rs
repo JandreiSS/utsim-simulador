@@ -8,14 +8,20 @@
 //! items on its places, and the clip of its Blender element for the real state (looping
 //! by `relogio`, the reader's own clock). A block the twin does not read is drawn neutral,
 //! "sem leitura".
+//!
+//! [`Playback::frame_comparar`] is the other way round (the view "Comparar"): the
+//! playback at `t` as it is, with the colour of each block's real phase beside it (for the
+//! marks on the floor) and, in the label, where the plant and the model differ (the phase,
+//! the content).
 
+use utsim_core::State;
 use utsim_scene::style::{self, Shape};
 
 use super::{BlockView, Playback, turned};
 use crate::coords::layout_to_godot;
 use crate::espelho::{Fase, Mensagem};
 use crate::modelos3d::{self, Run};
-use crate::texto::tx;
+use crate::texto::{fx, sx, tx, vx};
 
 /// Ids of the items of the real frame: far from the trace's, one range per block.
 const ITEM_ID_BASE: i64 = 1 << 40;
@@ -32,7 +38,68 @@ pub fn fase_texto(fase: Option<Fase>) -> &'static str {
     }
 }
 
+/// The phase a simulated state stands for, to compare with the real one (no state yet,
+/// at the start: stopped).
+pub fn fase_simulada(state: Option<State>) -> Fase {
+    match state {
+        Some(State::Processing) => Fase::Operando,
+        Some(State::Setup) => Fase::Setup,
+        Some(State::Down) => Fase::Falha,
+        _ => Fase::Parada,
+    }
+}
+
+/// The playback beside the plant ([`Playback::frame_comparar`]).
+pub struct Comparacao {
+    pub frame: super::FrameData,
+    /// Per block, the colour of its real phase (the playback's colour without one).
+    pub cor_real: Vec<[f32; 3]>,
+    /// Per block, whether the twin gives it a real phase.
+    pub lido: Vec<bool>,
+}
+
 impl Playback {
+    /// The playback at `t` with the plant beside it (see the module docs).
+    pub fn frame_comparar(&self, t: f64, m: &Mensagem) -> Comparacao {
+        let mut frame = self.frame(t);
+        let mut cor_real = frame.color.clone();
+        let mut lido = vec![false; self.blocks.len()];
+        for (i, v) in self.blocks.iter().enumerate() {
+            let Some(o) = m.objetos.get(&v.name) else {
+                continue;
+            };
+            let mut diferencas = Vec::new();
+            if let Some(real) = o.fase {
+                lido[i] = true;
+                cor_real[i] = Fase::cor(Some(real));
+                let modelo = fase_simulada(self.scene.timeline.block_state(v.b, t));
+                if modelo != real {
+                    diferencas.push(fx(
+                        "godot-espelho-comparar-fase",
+                        &[
+                            ("real", sx(fase_texto(Some(real)).to_string())),
+                            ("modelo", sx(fase_texto(Some(modelo)).to_string())),
+                        ],
+                    ));
+                }
+            }
+            if let Some(c) = o.conteudo {
+                let real = c.max(0.0).round() as usize;
+                if real != self.scene.timeline.block_content(v.b, t) {
+                    diferencas.push(fx("godot-espelho-comparar-conteudo", &[("n", vx(&real))]));
+                }
+            }
+            if !diferencas.is_empty() {
+                frame.label[i] = format!("{} · {}", frame.label[i], diferencas.join(" · "));
+            }
+        }
+        Comparacao {
+            frame,
+            cor_real,
+            lido,
+        }
+    }
+
     /// The clip of the Blender element of block `i` for a real phase: the line of its
     /// state table named by the state read, else by the phase's usual state; `(-1, 0)`
     /// without one. Open-ended, so a looping clip loops by `relogio` (seconds).
@@ -221,6 +288,47 @@ mod tests {
         assert_eq!(f.color[maq], Fase::cor(Some(Fase::Falha)));
         assert!(f.label[maq].contains("falha"), "{}", f.label[maq]);
         assert!(f.label[fila].contains('+'), "{}", f.label[fila]);
+        utsim_idiomas::definir_nesta_thread(None);
+    }
+
+    #[test]
+    fn comparing_keeps_the_playback_and_says_where_the_plant_differs() {
+        utsim_idiomas::definir_nesta_thread(Some(utsim_idiomas::Idioma::PtBr));
+        let (pb, mut m) = example();
+        let at = |name: &str| pb.blocks.iter().position(|b| b.name == name).unwrap();
+        let (maq, fila) = (at("maquina"), at("fila"));
+        let t = 30.0;
+        let sim = pb.frame(t);
+        // The plant as the model is at `t`: nothing to say.
+        let b = pb.blocks[maq].b;
+        let modelo = fase_simulada(pb.scene.timeline.block_state(b, t));
+        m.objetos.get_mut("maquina").unwrap().fase = Some(modelo);
+        let conteudo = pb.scene.timeline.block_content(pb.blocks[fila].b, t);
+        m.objetos.get_mut("fila").unwrap().conteudo = Some(conteudo as f64);
+        let c = pb.frame_comparar(t, &m);
+        assert_eq!(c.frame.label, sim.label);
+        assert_eq!(c.frame.item_id, sim.item_id);
+        assert!(c.lido[maq] && !c.lido[fila]);
+        assert_eq!(c.cor_real[maq], Fase::cor(Some(modelo)));
+        // A failure and a longer queue in the plant.
+        m.objetos.get_mut("maquina").unwrap().fase = Some(Fase::Falha);
+        m.objetos.get_mut("fila").unwrap().conteudo = Some(conteudo as f64 + 7.0);
+        let c = pb.frame_comparar(t, &m);
+        assert_eq!(c.cor_real[maq], Fase::cor(Some(Fase::Falha)));
+        assert_eq!(c.frame.color[maq], sim.color[maq]);
+        assert!(
+            c.frame.label[maq].contains(&format!(
+                "real: falha · modelo: {}",
+                fase_texto(Some(modelo))
+            )),
+            "{}",
+            c.frame.label[maq]
+        );
+        assert!(
+            c.frame.label[fila].ends_with(&format!("real: {}", conteudo + 7)),
+            "{}",
+            c.frame.label[fila]
+        );
         utsim_idiomas::definir_nesta_thread(None);
     }
 }

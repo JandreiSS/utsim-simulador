@@ -79,6 +79,8 @@ pub enum Passo {
     SimularDeNovo,
     /// The digital twin's mirror in the view: on (choosing its file) or off.
     Gemeo,
+    /// What the view shows while the mirror is on: `real`, `simulado` or `comparar`.
+    EspelhoVista(String),
     Bloco(i64),
     Camera(String),
     GravarReplay,
@@ -268,6 +270,10 @@ impl Passo {
             }
             SimularDeNovo => "simular_de_novo",
             Gemeo => "gemeo",
+            EspelhoVista(v) => {
+                a.s = v.clone();
+                "espelho_vista"
+            }
             Bloco(n) => {
                 a.n = *n;
                 "bloco"
@@ -519,6 +525,9 @@ pub fn rotear(what: &str, st: &Estado) -> Vec<Passo> {
         },
         "rodar_de_novo" => SimularDeNovo,
         "gemeo" => Gemeo,
+        "espelho_vista" if matches!(arg, "real" | "simulado" | "comparar") => {
+            EspelhoVista(arg.into())
+        }
         "bloco" => match int(arg) {
             Some(k) if k >= 0 => Bloco(k),
             _ => return Vec::new(),
@@ -772,6 +781,11 @@ mod tests {
         );
         assert_eq!(rotear("cancelar", &s), vec![CancelarTrabalho]);
         assert_eq!(rotear("gemeo", &s), vec![Gemeo]);
+        assert_eq!(
+            rotear("espelho_vista:comparar", &s),
+            vec![EspelhoVista("comparar".into())]
+        );
+        assert!(rotear("espelho_vista:outra", &s).is_empty());
         assert_eq!(Gemeo.campos().0, "gemeo");
         assert!(rotear("nada", &s).is_empty());
     }

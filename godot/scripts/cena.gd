@@ -77,10 +77,13 @@ var labels_visible := true
 var camada: CamadaSeguranca
 ## A camada Ambiental (camada_ambiental.gd), quando o modelo tem bloco ambiental.
 var camada_ambiental: CamadaAmbiental
-## The mirror of the digital twin (`UtsimEspelho`): while set, `apply` draws the real
-## plant (`UtsimPlayback.frame_real`) instead of the playback at `t`, which is then only
-## the clock of the looping clips; the layers and routes stay at 0.
+## The mirror of the digital twin (`UtsimEspelho`): while set, `apply` draws it as
+## `espelho_modo` says. `real`: the plant (`UtsimPlayback.frame_real`) instead of the
+## playback at `t`, which is then only the clock of the looping clips (the layers and
+## routes stay at 0). `comparar`: the playback at `t` with the real phases on the floor and
+## the differences in the labels (`UtsimPlayback.frame_comparar`).
 var espelho: Object = null
+var espelho_modo := "real"
 ## Per block with a real phase, the mark on the floor in its colour.
 var _pads := {}
 ## Names of the vehicles whose driver is hidden ("Mostrar motorista" off). A preference of
@@ -1081,8 +1084,12 @@ func apply(t: float, dt: float, snap := false) -> void:
 	if playback == null:
 		return
 	var t0 := Time.get_ticks_usec()
-	var real := espelho != null
-	var f: Dictionary = playback.frame_real(espelho, t) if real else {}
+	var real := espelho != null and espelho_modo == "real"
+	var f: Dictionary = {}
+	if real:
+		f = playback.frame_real(espelho, t)
+	elif espelho != null and espelho_modo == "comparar":
+		f = playback.frame_comparar(t, espelho)
 	if f.is_empty():
 		f = playback.frame(0.0 if real else t)
 	if real:
@@ -1154,7 +1161,7 @@ func apply(t: float, dt: float, snap := false) -> void:
 			set_label_text(rig["label"], label[i])
 	_apply_radios(f)
 	_apply_items(f)
-	if real or not _pads.is_empty():
+	if espelho != null or not _pads.is_empty():
 		_apply_pads(f)
 	if camada != null:
 		camada.aplicar(t)
@@ -1221,11 +1228,11 @@ func _apply_items(f: Dictionary) -> void:
 
 
 ## The mirror of the digital twin: a mark on the floor under each block with a real phase
-## (`lido` of the real frame), in its colour, so a failure or a setup
+## (`lido` of the real or the Comparar frame), in its colour (`cor_real` when comparing), so a failure or a setup
 ## shows from afar; hidden again when the mirror is off.
 func _apply_pads(f: Dictionary) -> void:
 	var lido: PackedInt32Array = f.get("lido", PackedInt32Array())
-	var color: PackedColorArray = f["color"]
+	var color: PackedColorArray = f.get("cor_real", f["color"])
 	for i in rigs.size():
 		var on := espelho != null and i < lido.size() and lido[i] == 1
 		var pad: MeshInstance3D = _pads.get(i)

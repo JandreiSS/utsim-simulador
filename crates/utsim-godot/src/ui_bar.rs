@@ -45,8 +45,10 @@ pub struct BarState {
     pub title_tip: String,
     /// The kinds of team and request lines hidden (`equipe`, `transporte`...).
     pub links_hidden: Vec<String>,
-    /// The view shows the real plant (the mirror of the digital twin).
+    /// The mirror of the digital twin is on.
     pub espelho: bool,
+    /// What the view shows while it is on: `real`, `simulado` or `comparar`.
+    pub espelho_vista: String,
 }
 
 /// The team and request lines the "Conexões na vista 3D" menu shows or hides: kind and
@@ -75,6 +77,7 @@ impl Default for BarState {
             title_tip: String::new(),
             links_hidden: Vec::new(),
             espelho: false,
+            espelho_vista: "real".into(),
         }
     }
 }
@@ -499,6 +502,18 @@ fn menu_simulacao(
     if item(ui, reg, "Simulacao_gemeo", text, "", true) {
         out.push("gemeo".into());
     }
+    if s.espelho && sim {
+        for (name, vista, text, _) in VISTAS {
+            let shown = if s.espelho_vista == vista {
+                format!("✓ {}", tx(text))
+            } else {
+                tx(text).to_string()
+            };
+            if item(ui, reg, &format!("Simulacao_{name}"), &shown, "", true) {
+                out.push(format!("espelho_vista:{vista}"));
+            }
+        }
+    }
 }
 
 fn menu_analise(
@@ -631,6 +646,9 @@ fn toolbar(
     }
     fixed_now += group(ui, !first, &mut |ui| modes(ui, s, reg, out));
     fixed_now += group(ui, true, &mut |ui| run_controls(ui, s, play, reg, out));
+    if s.espelho && !s.editing {
+        fixed_now += group(ui, true, &mut |ui| views(ui, s, reg, out));
+    }
     fixed_now += group(ui, true, &mut |ui| {
         if button(
             ui,
@@ -829,6 +847,46 @@ fn modes(ui: &mut Ui, s: &BarState, reg: &mut Registry, out: &mut Vec<String>) {
             out.push(format!("ferramenta:{tool}"));
         }
         r[k].clone().on_hover_text(*tip);
+    }
+}
+
+/// The views of the digital twin's mirror: Real (the plant now), Simulado (the playback)
+/// and Comparar (the playback with the real phases on the floor and the differences in the
+/// labels).
+pub const VISTAS: [(&str, &str, &str, &str); 3] = [
+    (
+        "Espelho_Real",
+        "real",
+        "godot-ui-bar-espelho_real",
+        "godot-ui-bar-espelho_real_dica",
+    ),
+    (
+        "Espelho_Simulado",
+        "simulado",
+        "godot-ui-bar-espelho_simulado",
+        "godot-ui-bar-espelho_simulado_dica",
+    ),
+    (
+        "Espelho_Comparar",
+        "comparar",
+        "godot-ui-bar-espelho_comparar",
+        "godot-ui-bar-espelho_comparar_dica",
+    ),
+];
+
+fn views(ui: &mut Ui, s: &BarState, reg: &mut Registry, out: &mut Vec<String>) {
+    let labels: Vec<&str> = VISTAS.iter().map(|v| tx(v.2)).collect();
+    let current = VISTAS
+        .iter()
+        .position(|v| v.1 == s.espelho_vista)
+        .unwrap_or(0);
+    let r = widgets::segmented(ui, &labels, Some(current));
+    for (k, (name, vista, text, tip)) in VISTAS.iter().enumerate() {
+        reg.put_toggle(name, &r[k], tx(text), k == current);
+        if r[k].clicked() {
+            out.push(format!("espelho_vista:{vista}"));
+        }
+        r[k].clone().on_hover_text(tx(tip));
     }
 }
 

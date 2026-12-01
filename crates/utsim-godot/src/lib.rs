@@ -974,6 +974,29 @@ impl UtsimPlayback {
         d
     }
 
+    /// The view "Comparar": the playback at `t` as `frame` gives it, plus `cor_real` (per
+    /// block, the colour of its real phase) and `lido` (1 for the blocks with one), and in
+    /// the labels where the plant and the model differ. Without a message, `frame(t)`.
+    #[func]
+    fn frame_comparar(
+        &self,
+        t: f64,
+        espelho: Gd<crate::espelho_class::UtsimEspelho>,
+    ) -> VarDictionary {
+        let Some(c) = &self.core else {
+            return VarDictionary::new();
+        };
+        let Some(m) = espelho.bind().mensagem() else {
+            return frame_dict(&c.frame(t));
+        };
+        let cmp = c.frame_comparar(t, &m);
+        let mut d = frame_dict(&cmp.frame);
+        put(&mut d, "cor_real", colors(&cmp.cor_real));
+        let lido: Vec<i32> = cmp.lido.iter().map(|&x| i32::from(x)).collect();
+        put(&mut d, "lido", PackedInt32Array::from(lido.as_slice()));
+        d
+    }
+
     /// The team and request lines (E1b): `[{kind, from, to, point}]` with block indices
     /// (`to` is -1 for a home or break place, then `point` is where it is).
     #[func]
