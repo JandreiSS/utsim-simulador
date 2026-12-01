@@ -700,6 +700,11 @@ godot-eixo-z = Z (altezza)
 
 godot-ui-props-modelo_nada_selecionado = Modello (nulla selezionato)
 godot-ui-props-propriedades = Proprietà: { $name }
+godot-ui-props-titulo = Proprietà
+godot-ui-props-conexoes_de_entrada = Collegamenti in ingresso
+godot-ui-bottom-objetos = Oggetti: { $n }
+godot-ui-bottom-selecionados = Selezionati: { $n }
+godot-ui-bottom-replicacoes = Repliche: { $n }
 godot-ui-props-problemas = Problemi
 godot-ui-props-avisos = Avvisi
 godot-ui-props-mostrar_motorista = Mostra conducente
@@ -765,7 +770,6 @@ godot-ui-props-descer = Giù
 godot-ui-props-desce_esta_saida_na_ordem = Sposta in giù questa uscita nell’ordine delle porte
 godot-ui-props-remover = Rimuovi
 godot-ui-props-remove_esta_ligacao = Rimuove questo collegamento
-godot-ui-props-entradas = Collegamenti in ingresso: { $inputs }
 
 ## Giro 13: finestre di UTSim 3D
 

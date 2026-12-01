@@ -697,6 +697,11 @@ godot-eixo-z = Z (altura)
 
 godot-ui-props-modelo_nada_selecionado = Modelo (nada selecionado)
 godot-ui-props-propriedades = Propriedades: { $name }
+godot-ui-props-titulo = Propriedades
+godot-ui-props-conexoes_de_entrada = Conexões de entrada
+godot-ui-bottom-objetos = Objetos: { $n }
+godot-ui-bottom-selecionados = Selecionados: { $n }
+godot-ui-bottom-replicacoes = Replicações: { $n }
 godot-ui-props-problemas = Problemas
 godot-ui-props-avisos = Avisos
 godot-ui-props-mostrar_motorista = Mostrar motorista
@@ -762,7 +767,6 @@ godot-ui-props-descer = Descer
 godot-ui-props-desce_esta_saida_na_ordem = Desce esta saída na ordem das portas
 godot-ui-props-remover = Remover
 godot-ui-props-remove_esta_ligacao = Remove esta conexão
-godot-ui-props-entradas = Conexões de entrada: { $inputs }
 
 ## Rodada 13: janelas do UTSim 3D
 

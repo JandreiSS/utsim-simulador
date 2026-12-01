@@ -405,6 +405,7 @@ impl Host {
         let mut lingua = self.preferencias.lingua();
         let (props, pst) = (&self.props, &mut self.props_state);
         let (left, edit, sim, lmem) = (self.left, &self.edit, &self.sim, &mut self.left_mem);
+        let info = ui_bottom::status_info(self.bar.editing, edit, sim);
         let (status, play) = (&self.status, &self.play);
         let (results, rmem) = (
             self.results.as_ref().filter(|_| self.results_open),
@@ -431,7 +432,7 @@ impl Host {
             panels.clear();
             let screen = ui.max_rect();
             ui_bar::show(ui, bar, play, mem, reg, &mut actions);
-            ui_bottom::show_status(ui, status, reg, &mut actions);
+            ui_bottom::show_status(ui, status, &info, reg, &mut actions);
             let below = ui.available_rect_before_wrap();
             panels.push(Rect::from_min_max(
                 screen.min,

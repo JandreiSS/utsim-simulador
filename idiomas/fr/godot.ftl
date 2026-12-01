@@ -700,6 +700,11 @@ godot-eixo-z = Z (hauteur)
 
 godot-ui-props-modelo_nada_selecionado = Modèle (rien de sélectionné)
 godot-ui-props-propriedades = Propriétés : { $name }
+godot-ui-props-titulo = Propriétés
+godot-ui-props-conexoes_de_entrada = Connexions d’entrée
+godot-ui-bottom-objetos = Objets : { $n }
+godot-ui-bottom-selecionados = Sélectionnés : { $n }
+godot-ui-bottom-replicacoes = Réplications : { $n }
 godot-ui-props-problemas = Problèmes
 godot-ui-props-avisos = Avertissements
 godot-ui-props-mostrar_motorista = Afficher le conducteur
@@ -765,7 +770,6 @@ godot-ui-props-descer = Descendre
 godot-ui-props-desce_esta_saida_na_ordem = Descend cette sortie dans l’ordre des portes
 godot-ui-props-remover = Retirer
 godot-ui-props-remove_esta_ligacao = Retire cette connexion
-godot-ui-props-entradas = Connexions d’entrée : { $inputs }
 
 ## Tour 13 : fenêtres d'UTSim 3D
 

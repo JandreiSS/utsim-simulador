@@ -3,12 +3,13 @@
 //!
 //! The status bar runs along the bottom of the window: the status line (cut with "…" and
 //! the whole text in the tooltip when it does not fit), and, while a job runs on the
-//! bridge's thread, its progress and "Cancelar". The timeline (Simular) floats over the 3D
+//! bridge's thread, its progress and "Cancelar"; on the right, the numbers of the model
+//! ([`status_info`]) and "Configurações". The timeline (Simular) floats over the 3D
 //! view just above it: a line to click or drag to an instant. The buttons of the run
 //! (Executar, Pausar, the steps, the speed) and the clock are in the toolbar
 //! ([`crate::ui_bar`]), which reads the same [`PlayView`].
 //!
-//! Actions: `cancelar`, `tempo:<s>`. Names: `Status`, `Progresso`, `Botao_Cancelar`,
+//! Actions: `cancelar`, `tempo:<s>`. Names: `Status`, `Status_Info`, `Progresso`, `Botao_Cancelar`,
 //! `BarraReproducao` (the timeline's frame) and `Reproducao_Tempo` (the line).
 
 use egui::{Align, Layout, Rect, RichText, Sense, Stroke, Ui, UiBuilder, Vec2};
@@ -17,8 +18,8 @@ use utsim_ui_tema::{colors, sizes};
 use crate::egui_widgets::Registry;
 use crate::ui_props::named;
 
-/// Height of the status bar, in points (the Godot bar had the same).
-pub const STATUS_HEIGHT: f32 = 40.0;
+/// Height of the status bar, in points.
+pub const STATUS_HEIGHT: f32 = 32.0;
 /// The timeline: its height and its gap to the status bar.
 pub const PLAY_HEIGHT: f32 = 30.0;
 pub const PLAY_GAP: f32 = 6.0;
@@ -63,8 +64,48 @@ pub fn speed_label(v: f64) -> String {
     format!("{}x", s.strip_suffix(".0").unwrap_or(&s))
 }
 
-/// Draws the status bar at the bottom of `ui` (a panel: what remains is above it).
-pub fn show_status(ui: &mut Ui, v: &StatusView, reg: &mut Registry, out: &mut Vec<String>) {
+/// What the status bar shows on the right. In Editar: how many objects the model has and,
+/// with a selection, how many are selected. In Simular: the replications asked for and the
+/// bottleneck of the last run.
+pub fn status_info(
+    editing: bool,
+    edit: &crate::ui_left::EditView,
+    sim: &crate::ui_left::SimView,
+) -> String {
+    use crate::texto::{fx, vx};
+    let mut parts = Vec::new();
+    if editing {
+        parts.push(fx(
+            "godot-ui-bottom-objetos",
+            &[("n", vx(&edit.objects.len()))],
+        ));
+        if !edit.selected.is_empty() {
+            parts.push(fx(
+                "godot-ui-bottom-selecionados",
+                &[("n", vx(&edit.selected.len()))],
+            ));
+        }
+    } else {
+        parts.push(fx("godot-ui-bottom-replicacoes", &[("n", vx(&sim.reps))]));
+        if !sim.summary.bottleneck.is_empty() {
+            parts.push(fx(
+                "godot-ui-left-gargalo",
+                &[("bottleneck", vx(&sim.summary.bottleneck))],
+            ));
+        }
+    }
+    parts.join("  ·  ")
+}
+
+/// Draws the status bar at the bottom of `ui` (a panel: what remains is above it); `info`
+/// goes on the right, before "Configurações" ([`status_info`]; empty: nothing).
+pub fn show_status(
+    ui: &mut Ui,
+    v: &StatusView,
+    info: &str,
+    reg: &mut Registry,
+    out: &mut Vec<String>,
+) {
     let frame = egui::Frame::new()
         .fill(colors::PANEL)
         .inner_margin(egui::Margin::symmetric(12, 0))
@@ -91,6 +132,15 @@ pub fn show_status(ui: &mut Ui, v: &StatusView, reg: &mut Registry, out: &mut Ve
             named(&child, reg, "Botao_Configuracoes", &r, &label);
             if r.clicked() {
                 out.push("configuracoes".into());
+            }
+            if !info.is_empty() {
+                child.separator();
+                let r = child.add(
+                    egui::Label::new(RichText::new(info).small().color(colors::TEXT_WEAK))
+                        .selectable(false),
+                );
+                named(&child, reg, "Status_Info", &r, info);
+                child.add_space(8.0);
             }
             if let Some(p) = v.progress {
                 let r = child
@@ -189,7 +239,7 @@ mod tests {
         ctx.run_ui(input, |ui| {
             reg.begin_frame();
             out.clear();
-            show_status(ui, s, reg, &mut out);
+            show_status(ui, s, "Objetos: 4", reg, &mut out);
             let below = ui.available_rect_before_wrap();
             let rect = Rect::from_min_max(
                 Pos2::new(300.0, below.max.y - PLAY_GAP - PLAY_HEIGHT),
@@ -249,6 +299,10 @@ mod tests {
         let p = PlayView::default();
         run(&ctx, &mut reg, &s, &p, vec![], 0.0);
         assert!(reg.get("Status").unwrap().text.contains("Biblioteca"));
+        // The numbers of the model sit on the right, after the status text.
+        let info = reg.get("Status_Info").unwrap();
+        assert_eq!(info.text, "Objetos: 4");
+        assert!(info.rect.min.x >= reg.get("Status").unwrap().rect.max.x - 0.5);
         assert!(reg.get("Progresso").is_none() && reg.get("Botao_Cancelar").is_none());
         let status = reg.get("Status").unwrap().rect;
         assert!(status.max.y <= 720.5 && status.min.y >= 720.0 - STATUS_HEIGHT - 0.5);
@@ -289,6 +343,40 @@ mod tests {
         let line = reg.get("Reproducao_Tempo").unwrap().rect;
         assert!(line.width() > bar.width() - 30.0, "{line:?} {bar:?}");
         assert!(line.max.x <= 1270.5);
+    }
+
+    #[test]
+    fn the_status_bar_counts_the_model_and_names_the_bottleneck() {
+        use crate::ui_left::{EditView, ObjectItem, SimView, Summary};
+        let object = |name: &str| ObjectItem {
+            name: name.into(),
+            kind: "Processor".into(),
+            kind_label: "Processador".into(),
+            problems: 0,
+            warnings: 0,
+        };
+        let mut edit = EditView {
+            objects: vec![object("a"), object("b"), object("c")],
+            ..EditView::default()
+        };
+        let mut sim = SimView::default();
+        assert_eq!(status_info(true, &edit, &sim), "Objetos: 3");
+        edit.selected = vec!["a".into(), "b".into()];
+        assert_eq!(
+            status_info(true, &edit, &sim),
+            "Objetos: 3  ·  Selecionados: 2"
+        );
+        sim.reps = 10;
+        assert_eq!(status_info(false, &edit, &sim), "Replicações: 10");
+        sim.summary = Summary {
+            title: "Resultados (10 replicações)".into(),
+            bottleneck: "torno".into(),
+            lines: Vec::new(),
+        };
+        assert_eq!(
+            status_info(false, &edit, &sim),
+            "Replicações: 10  ·  Gargalo: torno"
+        );
     }
 
     #[test]

@@ -278,22 +278,40 @@ fn contents(
     out: &mut Vec<PropAction>,
 ) {
     let p = &v.props;
-    let title = if p.kind == "run" {
+    let run = p.kind == "run";
+    // What the scripts read: "Propriedades: <nome>", or the model's line.
+    let title = if run {
         tx("godot-ui-props-modelo_nada_selecionado").to_owned()
     } else {
         fx("godot-ui-props-propriedades", &[("name", vx(&p.name))])
     };
-    let r = ui.add(
-        Label::new(
-            RichText::new(&title)
-                .size(sizes::HEADING)
-                .strong()
-                .color(colors::HEADING),
-        )
-        .wrap(),
+    // The header: the panel's name, then what is selected (its name, with its kind as a
+    // tag beside it); with nothing selected, the model.
+    ui.label(
+        RichText::new(tx("godot-ui-props-titulo").to_uppercase())
+            .size(11.0)
+            .strong()
+            .color(colors::TEXT_WEAK),
     );
+    let shown: &str = if run { &title } else { &p.name };
+    let r = ui
+        .horizontal_wrapped(|ui| {
+            let r = ui.add(
+                Label::new(
+                    RichText::new(shown)
+                        .size(sizes::HEADING)
+                        .strong()
+                        .color(colors::HEADING),
+                )
+                .wrap(),
+            );
+            if !run {
+                kind_tag(ui, p.kind_label);
+            }
+            r
+        })
+        .inner;
     named(ui, reg, "Titulo_Propriedades", &r, &title);
-    ui.label(RichText::new(p.kind_label).color(colors::TEXT_WEAK));
     if !v.extra.is_empty() {
         ui.add(Label::new(RichText::new(&v.extra).color(colors::WARNING)).wrap());
         arrange_buttons(ui, reg, out);
@@ -1810,7 +1828,7 @@ fn asset(
     }
 }
 
-/// Outputs in port order, with ▲ ▼ to reorder and ✕ to remove; then the inputs.
+/// Outputs in port order, with ▲ ▼ to reorder and ✕ to remove; then the inputs, one a line.
 fn outputs(ui: &mut Ui, reg: &mut Registry, out: &mut Vec<PropAction>, p: &Properties) {
     ui.label(
         RichText::new(tx("godot-ui-props-ligacoes_de_saida_ordem_das"))
@@ -1868,17 +1886,26 @@ fn outputs(ui: &mut Ui, reg: &mut Registry, out: &mut Vec<PropAction>, p: &Prope
         });
     }
     if !p.inputs.is_empty() {
-        ui.add(
-            Label::new(
-                RichText::new(fx(
-                    "godot-ui-props-entradas",
-                    &[("inputs", vx(&p.inputs.join(", ")))],
-                ))
-                .color(colors::TEXT_WEAK),
-            )
-            .wrap(),
+        ui.label(
+            RichText::new(tx("godot-ui-props-conexoes_de_entrada"))
+                .strong()
+                .color(colors::HEADING),
         );
+        for from in &p.inputs {
+            ui.add(Label::new(format!("← {from}")).truncate());
+        }
     }
+}
+
+/// The kind of the object shown, as a small tag beside its name.
+fn kind_tag(ui: &mut Ui, text: &str) {
+    egui::Frame::new()
+        .fill(colors::BADGE)
+        .corner_radius(sizes::RADIUS)
+        .inner_margin(egui::Margin::symmetric(6, 1))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).small().color(colors::TEXT_STRONG));
+        });
 }
 
 fn value_text(v: &Value) -> String {
