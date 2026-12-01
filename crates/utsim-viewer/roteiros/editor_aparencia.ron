@@ -7,7 +7,7 @@
 [
     Esperar(quadros: 20),
     // Shift + clique no chão mantém a ferramenta: dois processos seguidos.
-    ClicarBotao("Processo"),
+    ClicarBotao("Processador"),
     Segurar("Shift"),
     MoverPara(Mundo(-2.0, 0.0)),
     Clicar(Esquerdo),

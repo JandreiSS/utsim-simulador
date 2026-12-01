@@ -122,16 +122,16 @@ fn set(key: &str, value: String) -> Command {
 /// Name of a block kind as the report names it, in the current language.
 pub fn kind_label(kind: &str) -> &'static str {
     tx(match kind {
-        "source" => "tipo-chegada",
+        "source" => "tipo-fonte",
         "queue" => "tipo-fila",
-        "processor" => "tipo-processo",
-        "combiner" => "tipo-montagem",
-        "separator" => "tipo-desmontagem",
+        "processor" => "tipo-processador",
+        "combiner" => "tipo-combinador",
+        "separator" => "tipo-separador",
         "sink" => "tipo-saida",
         "transporter" => "tipo-transportador",
         "dispatcher" => "tipo-despachante",
         "conveyor" => "tipo-esteira",
-        "rack" => "tipo-porta-paletes",
+        "rack" => "tipo-rack",
         "flow" => "tipo-fluxo",
         "fluid" => "tipo-fluidos",
         "span" => "tipo-medicao-de-tempo",

@@ -136,7 +136,7 @@ mod tests {
         .unwrap();
         assert_eq!(filter_objects(&model, "", None), vec![0, 1, 2, 3]);
         assert_eq!(filter_objects(&model, " FILA", None), vec![0, 1]);
-        assert_eq!(filter_objects(&model, "", Some("Processo")), vec![2]);
+        assert_eq!(filter_objects(&model, "", Some("Processador")), vec![2]);
         assert_eq!(
             filter_objects(&model, "fila", Some("Saída")),
             Vec::<usize>::new()

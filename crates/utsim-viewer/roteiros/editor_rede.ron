@@ -9,13 +9,13 @@
     Afirmar(Camada("Objetos")),
 
     // Objetos.
-    ClicarBotao("Chegada"),
+    ClicarBotao("Fonte"),
     MoverPara(Mundo(-7.0, 3.0)),
     Clicar(Esquerdo),
     ClicarBotao("Fila"),
     MoverPara(Mundo(-4.0, 3.0)),
     Clicar(Esquerdo),
-    ClicarBotao("Processo"),
+    ClicarBotao("Processador"),
     Segurar("Shift"),
     MoverPara(Mundo(3.0, 3.0)),
     Clicar(Esquerdo),

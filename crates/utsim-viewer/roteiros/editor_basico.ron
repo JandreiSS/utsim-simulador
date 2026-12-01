@@ -1,6 +1,6 @@
 // Roteiro do editor, a partir de um modelo vazio.
 //   utsim-view --novo --roteiro crates/utsim-viewer/roteiros/editor_basico.ron --capturas saida/editor_basico
-// Coloca Chegada, Fila, Processo e Saída pela paleta, liga os quatro, move um bloco
+// Coloca Fonte, Fila, Processador e Saída pela paleta, liga os quatro, move um bloco
 // arrastando, desfaz com Ctrl+Z, simula e volta para Editar.
 [
     Esperar(quadros: 20),
@@ -9,7 +9,7 @@
     Afirmar(ObjetosIgual(0)),
 
     // Fase 1: colocar os quatro blocos.
-    ClicarBotao("Chegada"),
+    ClicarBotao("Fonte"),
     Afirmar(Ferramenta("Colocar:Source")),
     MoverPara(Mundo(-5.0, -2.0)),
     Captura("02_fantasma_de_colocacao"),
@@ -20,7 +20,7 @@
     ClicarBotao("Fila"),
     MoverPara(Mundo(-2.5, -2.0)),
     Clicar(Esquerdo),
-    ClicarBotao("Processo"),
+    ClicarBotao("Processador"),
     MoverPara(Mundo(0.0, -2.0)),
     Clicar(Esquerdo),
     ClicarBotao("Saída"),
@@ -57,7 +57,7 @@
     Afirmar(ProblemasIgual(0)),
     Captura("05_ligados"),
 
-    // Fase 3: mover o Processo arrastando e desfazer.
+    // Fase 3: mover o Processador arrastando e desfazer.
     Arrastar(de: Mundo(0.0, -2.0), para: Mundo(0.0, 1.0)),
     Afirmar(PosicaoDe("processo", (0.0, 1.0))),
     Captura("06_processo_movido"),

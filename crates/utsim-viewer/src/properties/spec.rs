@@ -53,34 +53,51 @@ const fn spec(key: &'static str, label: &'static str, widget: Widget) -> FieldSp
 
 pub fn kind_name(kind: &ObjectKind) -> &'static str {
     match kind {
-        ObjectKind::Source { .. } => "Chegada",
+        ObjectKind::Source { .. } => "Fonte",
         ObjectKind::Queue { .. } => "Fila",
-        ObjectKind::Processor { .. } => "Processo",
-        ObjectKind::Combiner { .. } => "Montagem",
-        ObjectKind::Separator { .. } => "Desmontagem",
+        ObjectKind::Processor { .. } => "Processador",
+        ObjectKind::Combiner { .. } => "Combinador",
+        ObjectKind::Separator { .. } => "Separador",
         ObjectKind::Sink => "Saída",
         ObjectKind::Transporter { .. } => "Transportador",
         ObjectKind::Crane { .. } => "Ponte rolante",
         ObjectKind::Dispatcher { .. } => "Despachante",
         ObjectKind::Conveyor { .. } => "Esteira",
-        ObjectKind::Rack { .. } => "Porta-paletes",
+        ObjectKind::Rack { .. } => "Rack",
     }
+}
+
+/// The label of a library entry in the current language: the core kinds by the names of
+/// [`kind_label`] (the same word in the library, the object list and the properties), the
+/// rest as the family names them.
+pub fn palette_label(entry: &utsim_edit::PaletteEntry) -> &'static str {
+    let key = match entry.id {
+        "Source" => "tipo-fonte",
+        "Queue" => "tipo-fila",
+        "Processor" => "tipo-processador",
+        "Combiner" => "tipo-combinador",
+        "Separator" => "tipo-separador",
+        "Sink" => "tipo-saida",
+        "Rack" => "tipo-rack",
+        _ => return utsim_edit::texto::rotulo_paleta(entry),
+    };
+    tx(key)
 }
 
 /// The name of an object kind in the current language ([`kind_name`] stays Portuguese).
 pub fn kind_label(kind: &ObjectKind) -> &'static str {
     tx(match kind {
-        ObjectKind::Source { .. } => "tipo-chegada",
+        ObjectKind::Source { .. } => "tipo-fonte",
         ObjectKind::Queue { .. } => "tipo-fila",
-        ObjectKind::Processor { .. } => "tipo-processo",
-        ObjectKind::Combiner { .. } => "tipo-montagem",
-        ObjectKind::Separator { .. } => "tipo-desmontagem",
+        ObjectKind::Processor { .. } => "tipo-processador",
+        ObjectKind::Combiner { .. } => "tipo-combinador",
+        ObjectKind::Separator { .. } => "tipo-separador",
         ObjectKind::Sink => "tipo-saida",
         ObjectKind::Transporter { .. } => "tipo-transportador",
         ObjectKind::Crane { .. } => "tipo-ponte-rolante",
         ObjectKind::Dispatcher { .. } => "tipo-despachante",
         ObjectKind::Conveyor { .. } => "tipo-esteira",
-        ObjectKind::Rack { .. } => "tipo-porta-paletes",
+        ObjectKind::Rack { .. } => "tipo-rack",
     })
 }
 
@@ -494,5 +511,32 @@ mod tests {
         }
         // A zero-mean source falls back to a mean of 1.
         assert_eq!(switch_family(&Dist::Const(0.0), 2), Dist::Exp { mean: 1.0 });
+    }
+
+    /// The library calls a core kind by the word the panels use (the scripted runs click
+    /// the library by these labels); the rest keeps the family's names.
+    #[test]
+    fn the_library_names_the_kinds_as_the_panels_do() {
+        use utsim_idiomas::{Idioma, definir_nesta_thread};
+        let label = |id: &str| palette_label(utsim_edit::palette_entry(id).unwrap());
+        definir_nesta_thread(Some(Idioma::PtBr));
+        for (id, text) in [
+            ("Source", "Fonte"),
+            ("Queue", "Fila"),
+            ("Processor", "Processador"),
+            ("Combiner", "Combinador"),
+            ("Separator", "Separador"),
+            ("Sink", "Saída"),
+            ("Rack", "Rack"),
+            ("Conveyor", "Esteira"),
+            ("Operator", "Operador"),
+        ] {
+            assert_eq!(label(id), text, "{id}");
+        }
+        definir_nesta_thread(Some(Idioma::En));
+        assert_eq!(label("Source"), "Source");
+        assert_eq!(label("Sink"), "Sink");
+        assert_eq!(label("Processor"), "Processor");
+        definir_nesta_thread(None);
     }
 }

@@ -10,7 +10,7 @@
     Afirmar(ObjetosIgual(0)),
 
     // Clique na biblioteca e clique no chão (fora da grade: encaixa).
-    ClicarBotao("Chegada"),
+    ClicarBotao("Fonte"),
     Afirmar(Ferramenta("Colocar:Source")),
     MoverPara(Mundo(-6.3, -1.8)),
     Captura("02_fantasma"),
@@ -22,7 +22,7 @@
     Afirmar(ObjetosIgual(2)),
     Afirmar(PosicaoDe("fila", (-3.0, -2.0))),
     Afirmar(Ferramenta("Selecionar")),
-    ClicarBotao("Processo"),
+    ClicarBotao("Processador"),
     MoverPara(Mundo(0.0, -2.0)),
     Clicar(Esquerdo),
     ClicarBotao("Saída"),

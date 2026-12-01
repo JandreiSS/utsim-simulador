@@ -1634,7 +1634,7 @@ pub fn edit_panels(
                     ui.label(format!(
                         "{} {}",
                         palette_icon(id),
-                        utsim_edit::texto::rotulo_paleta(entry)
+                        utsim_viewer::properties::spec::palette_label(entry)
                     ));
                 });
             });
@@ -1794,7 +1794,7 @@ fn palette_ui(ui: &mut egui::Ui, ed: &mut Editor) {
                     // Icon and label are separate texts, so scripts find the label exactly.
                     let text = (
                         palette_icon(entry.id),
-                        utsim_edit::texto::rotulo_paleta(entry),
+                        utsim_viewer::properties::spec::palette_label(entry),
                     );
                     let response = ui
                         .add(
