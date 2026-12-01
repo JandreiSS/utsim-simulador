@@ -1,12 +1,15 @@
 //! The left panel of the Godot interface, in egui (pure: no Godot types, unit tested).
 //!
-//! In Editar: the object library ("Biblioteca": a search over every entry, then a rail of
-//! [`groups`] on the left, which joins the core categories and the lines' presets in a few
-//! groups plus "Recentes", and the entries of the chosen group beside it; a click on the open
-//! group folds the library to a row of group icons), the list of the model's objects with a
-//! search field, and "Mostrar obstáculos e folgas". In Simular: the replications and "Simular de novo", the
-//! status line, the blocks (click to focus or to follow), the camera, "Fluxos" and "Gravar
-//! replay", the labels and shadows switches and the results summary with the bottleneck.
+//! In Editar: the object library ("Biblioteca de objetos": a search over every entry, then
+//! a rail of [`groups`] on the left, which joins the core categories and the lines' presets
+//! in a few groups plus "Recentes", and the entries of the chosen group beside it; a click on
+//! the open group folds the library to a row of group icons), the model tree ("Árvore do
+//! modelo": the model's objects under their kind, each kind with its count, a click on the
+//! kind folds it; a search field over it), and "Mostrar obstáculos e folgas". In Simular,
+//! three sections: "Execução" (the replications, "Executar de novo" and the status line),
+//! the model tree (the blocks of the scene under their kind: click to focus or to follow)
+//! and "Exibição" (the camera, the object names, the shadows and the layers), then "Fluxos",
+//! "Gravar replay" and the results summary with the bottleneck.
 //!
 //! Like the top bar, the panel changes nothing itself: it reads an [`EditView`] or a
 //! [`SimView`] and returns actions in text (`biblioteca:Queue`, `biblioteca_arrastar:Sink`,
@@ -18,7 +21,8 @@
 //! `Botao_RodarDeNovo`, `Simular_Blocos`, `Simular_Camera`, `Botao_Fluxos`,
 //! `Botao_GravarReplay`); new ones: `Objeto_<nome>`, `Bloco_<k>`, `Simular_Status`,
 //! `Simular_Rotulos`, `Simular_Sombras`, `Simular_Resumo`, `Biblioteca_Busca`,
-//! `Biblioteca_Grupo_<id>`.
+//! `Biblioteca_Grupo_<id>`, `Arvore_<tipo>` (a kind of the model tree in Editar) and
+//! `ArvoreSim_<tipo>` (in Simular).
 //!
 //! A library entry is armed by a click (then a click on the floor places it) and dragged
 //! out of the panel to place it where the button is released: the drag starts here
@@ -64,10 +68,13 @@ pub struct Entry {
     pub icon: Option<TextureId>,
 }
 
-/// One object of the list: `name (kind)`, red with problems, yellow with warnings.
+/// One object of the model tree: its name under its kind, red with problems, yellow with
+/// warnings.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ObjectItem {
     pub name: String,
+    /// The kind in the model file (`Source`, `Queue`...): the order of the tree.
+    pub kind: String,
     pub kind_label: String,
     pub problems: usize,
     pub warnings: usize,
@@ -159,6 +166,8 @@ pub struct LeftMemory {
     pub folded: bool,
     /// The entries used last, newest first (at most [`RECENT_MAX`]).
     pub recent: Vec<String>,
+    /// The kinds folded in the model tree (their labels).
+    pub collapsed: std::collections::BTreeSet<String>,
 }
 
 /// How many entries "Recentes" keeps.
@@ -294,6 +303,16 @@ fn heading(ui: &mut Ui, text: &str) {
     );
 }
 
+/// The title of a section of the panel that is not its main content: small, in capitals.
+fn caption(ui: &mut Ui, text: &str) {
+    ui.label(
+        RichText::new(text.to_uppercase())
+            .size(11.0)
+            .strong()
+            .color(colors::TEXT_WEAK),
+    );
+}
+
 /// A scroll area recorded under `name` (the scripts scroll it with the wheel).
 fn named_area(ui: &Ui, reg: &mut Registry, name: &str, rect: Rect) {
     let rect = rect.intersect(ui.clip_rect());
@@ -341,12 +360,22 @@ fn edit_panel(
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
-            for o in &v.objects {
-                let text = format!("{} ({})", o.name, o.kind_label);
-                if !wanted.is_empty() && !text.to_lowercase().contains(&wanted) {
+            for g in tree_groups(&v.objects, &wanted) {
+                // A search opens every kind it finds something in.
+                let open = !wanted.is_empty() || !mem.collapsed.contains(&g.label);
+                let name = format!("Arvore_{}", g.label);
+                if group_row(ui, &name, &g.label, g.items.len(), g.color(), open, reg)
+                    && !mem.collapsed.remove(&g.label)
+                {
+                    mem.collapsed.insert(g.label.clone());
+                }
+                if !open {
                     continue;
                 }
-                object_row(ui, o, &text, v.selected.contains(&o.name), reg, out);
+                for o in g.items {
+                    let text = format!("{} ({})", o.name, o.kind_label);
+                    object_row(ui, o, &text, v.selected.contains(&o.name), reg, out);
+                }
             }
         });
     named_area(ui, reg, "Objetos_Lista", area.inner_rect);
@@ -790,6 +819,153 @@ fn search(ui: &mut Ui, mem: &mut LeftMemory, reg: &mut Registry) {
     });
 }
 
+/// The kinds in the order of the model tree: the flow first (from the source to the
+/// sink), then who moves the items.
+pub const TREE_ORDER: [&str; 11] = [
+    "Source",
+    "Queue",
+    "Processor",
+    "Combiner",
+    "Separator",
+    "Conveyor",
+    "Rack",
+    "Sink",
+    "Transporter",
+    "Dispatcher",
+    "Crane",
+];
+
+/// How far the rows of the tree sit to the right of their kind.
+const TREE_INDENT: f32 = 22.0;
+
+/// One kind of the model tree, with its objects.
+pub struct TreeGroup<'a> {
+    /// The kind as the panels call it (in a model of a line, the line's word).
+    pub label: String,
+    pub items: Vec<&'a ObjectItem>,
+}
+
+impl TreeGroup<'_> {
+    /// Red with a problem in any of its objects, yellow with a warning.
+    fn color(&self) -> Color32 {
+        if self.items.iter().any(|o| o.problems > 0) {
+            colors::ERROR
+        } else if self.items.iter().any(|o| o.warnings > 0) {
+            colors::WARNING
+        } else {
+            colors::TEXT
+        }
+    }
+}
+
+/// The objects under their kinds, the kinds in [`TREE_ORDER`] (a kind not there, last) and
+/// the objects in the order of the model. With `wanted` (lower case), only the objects
+/// whose `name (kind)` has it, and only the kinds that have one.
+pub fn tree_groups<'a>(objects: &'a [ObjectItem], wanted: &str) -> Vec<TreeGroup<'a>> {
+    let rank = |o: &ObjectItem| {
+        TREE_ORDER
+            .iter()
+            .position(|k| *k == o.kind)
+            .unwrap_or(TREE_ORDER.len())
+    };
+    let mut groups: Vec<(usize, TreeGroup<'a>)> = Vec::new();
+    for o in objects {
+        if !wanted.is_empty()
+            && !format!("{} ({})", o.name, o.kind_label)
+                .to_lowercase()
+                .contains(wanted)
+        {
+            continue;
+        }
+        match groups.iter_mut().find(|(_, g)| g.label == o.kind_label) {
+            Some((_, g)) => g.items.push(o),
+            None => groups.push((
+                rank(o),
+                TreeGroup {
+                    label: o.kind_label.clone(),
+                    items: vec![o],
+                },
+            )),
+        }
+    }
+    // Stable: kinds of the same rank (two words of a line for one kind) keep model order.
+    groups.sort_by_key(|(r, _)| *r);
+    groups.into_iter().map(|(_, g)| g).collect()
+}
+
+/// The row of one kind of the tree: an arrow (open or folded), the kind and how many
+/// objects it has. True when clicked (the caller folds or opens it).
+fn group_row(
+    ui: &mut Ui,
+    name: &str,
+    label: &str,
+    count: usize,
+    color: Color32,
+    open: bool,
+    reg: &mut Registry,
+) -> bool {
+    let w = ui.available_width();
+    let (rect, r) = ui.allocate_exact_size(Vec2::new(w, 24.0), Sense::click());
+    if r.hovered() {
+        ui.painter()
+            .rect_filled(rect, sizes::RADIUS as f32, colors::HOVER);
+    }
+    // The arrow: down when open, right when folded.
+    let c = egui::pos2(rect.min.x + 10.0, rect.center().y);
+    let a = 4.0;
+    let points = if open {
+        vec![
+            egui::pos2(c.x - a, c.y - a * 0.6),
+            egui::pos2(c.x + a, c.y - a * 0.6),
+            egui::pos2(c.x, c.y + a * 0.8),
+        ]
+    } else {
+        vec![
+            egui::pos2(c.x - a * 0.6, c.y - a),
+            egui::pos2(c.x - a * 0.6, c.y + a),
+            egui::pos2(c.x + a * 0.8, c.y),
+        ]
+    };
+    ui.painter().add(egui::Shape::convex_polygon(
+        points,
+        colors::TEXT_WEAK,
+        Stroke::NONE,
+    ));
+    let total = WidgetText::from(RichText::new(count.to_string()).color(colors::TEXT_WEAK))
+        .into_galley(
+            ui,
+            Some(TextWrapMode::Extend),
+            f32::INFINITY,
+            FontSelection::Default,
+        );
+    let total_w = total.size().x;
+    ui.painter().galley(
+        egui::pos2(
+            rect.max.x - total_w - 8.0,
+            rect.center().y - total.size().y / 2.0,
+        ),
+        total,
+        colors::TEXT_WEAK,
+    );
+    let galley = WidgetText::from(RichText::new(label).strong().color(color)).into_galley(
+        ui,
+        Some(TextWrapMode::Truncate),
+        rect.width() - TREE_INDENT - total_w - 16.0,
+        FontSelection::Default,
+    );
+    ui.painter().galley(
+        egui::pos2(
+            rect.min.x + TREE_INDENT,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        color,
+    );
+    let text = format!("{label} ({count})");
+    named_toggle(ui, reg, name, &r, &text, open);
+    r.clicked()
+}
+
 fn object_row(
     ui: &mut Ui,
     o: &ObjectItem,
@@ -814,15 +990,19 @@ fn object_row(
     } else {
         colors::TEXT
     };
-    let galley = WidgetText::from(RichText::new(text).color(color)).into_galley(
+    // Under its kind, the row shows only the name (the whole text is in the tooltip).
+    let galley = WidgetText::from(RichText::new(&o.name).color(color)).into_galley(
         ui,
         Some(TextWrapMode::Truncate),
-        rect.width() - 12.0,
+        rect.width() - TREE_INDENT - 6.0,
         FontSelection::Default,
     );
     let elided = galley.elided;
     ui.painter().galley(
-        egui::pos2(rect.min.x + 6.0, rect.center().y - galley.size().y / 2.0),
+        egui::pos2(
+            rect.min.x + TREE_INDENT,
+            rect.center().y - galley.size().y / 2.0,
+        ),
         galley,
         color,
     );
@@ -868,6 +1048,7 @@ fn sim_panel(
     reg: &mut Registry,
     out: &mut Vec<String>,
 ) {
+    caption(ui, tx("godot-ui-left-execucao"));
     replications(ui, v, mem, reg, out);
     let w = ui.available_width();
     let r = ui
@@ -881,27 +1062,52 @@ fn sim_panel(
         out.push("rodar_de_novo".into());
     }
     if !v.status.is_empty() {
-        let r = ui.add(Label::new(RichText::new(&v.status).color(colors::TEXT_WEAK)).wrap());
+        // One line (the status bar has the same text whole): the tree keeps the room.
+        let r = ui
+            .add(
+                Label::new(RichText::new(&v.status).small().color(colors::TEXT_WEAK))
+                    .truncate()
+                    .sense(Sense::hover()),
+            )
+            .on_hover_text(&v.status);
         named(ui, reg, "Simular_Status", &r, &v.status);
     }
-    ui.label(RichText::new(tx("godot-ui-left-blocos_clique_para_focar")).color(colors::TEXT));
-    // Below the list: the camera, the buttons, the switches and the summary.
-    let summary_h = (ui.available_height() * 0.32).clamp(110.0, 220.0);
+    ui.separator();
+    heading(ui, tx("godot-ui-left-objetos"));
+    // Below the tree: the display section (camera, switches), the buttons and the summary.
+    let summary_h = (ui.available_height() * 0.30).clamp(90.0, 200.0);
     let lista_quase = v.seguranca && !v.quase.is_empty();
-    let below = 3.0 * 32.0 + summary_h + 4.0 * 6.0 + 30.0 + if lista_quase { 110.0 } else { 0.0 };
+    let below = 3.0 * 32.0 + summary_h + 6.0 * 6.0 + 50.0 + if lista_quase { 110.0 } else { 0.0 };
     let list_h = (ui.available_height() - below).max(90.0);
-    let area = ScrollArea::vertical()
+    let area: Rect = ScrollArea::vertical()
         .id_salt("utsim_blocos")
         .max_height(list_h)
         .min_scrolled_height(list_h)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
-            for (k, b) in v.blocks.iter().enumerate() {
-                block_row(ui, k, b, v.follow == Some(k), reg, out);
+            for (label, blocks) in block_groups(&v.blocks) {
+                let open = !mem.collapsed.contains(&label);
+                let name = format!("ArvoreSim_{label}");
+                if group_row(ui, &name, &label, blocks.len(), colors::TEXT, open, reg)
+                    && !mem.collapsed.remove(&label)
+                {
+                    mem.collapsed.insert(label.clone());
+                }
+                if !open {
+                    continue;
+                }
+                for (k, text) in blocks {
+                    block_row(ui, k, text, v.follow == Some(k), reg, out);
+                }
             }
-        });
-    named_area(ui, reg, "Simular_Blocos", area.inner_rect);
+        })
+        .inner_rect;
+    let r = ui.interact(area, Id::new("utsim_blocos_dica"), Sense::hover());
+    r.on_hover_text(tx("godot-ui-left-clique_para_focar"));
+    named_area(ui, reg, "Simular_Blocos", area);
+    ui.separator();
+    caption(ui, tx("godot-ui-left-exibicao"));
     camera(ui, v, reg, out);
     ui.horizontal(|ui| {
         let r = ui
@@ -1084,6 +1290,31 @@ fn replications(
     });
 }
 
+/// The name and the kind of a block of the scene, given as `name (kind)`.
+fn block_parts(text: &str) -> (&str, &str) {
+    match text.strip_suffix(')').and_then(|t| t.rsplit_once(" (")) {
+        Some((name, kind)) => (name, kind),
+        None => (text, ""),
+    }
+}
+
+/// One kind of the scene's tree: its label and its blocks, each with its index in the scene.
+pub type BlockGroup<'a> = (String, Vec<(usize, &'a String)>);
+
+/// The blocks of the scene under their kinds, the kinds in the order they first appear:
+/// each block with its index in the scene (the action `bloco:<k>` and `Bloco_<k>`).
+pub fn block_groups(blocks: &[String]) -> Vec<BlockGroup<'_>> {
+    let mut groups: Vec<BlockGroup<'_>> = Vec::new();
+    for (k, b) in blocks.iter().enumerate() {
+        let kind = block_parts(b).1;
+        match groups.iter_mut().find(|(label, _)| label == kind) {
+            Some((_, list)) => list.push((k, b)),
+            None => groups.push((kind.to_owned(), vec![(k, b)])),
+        }
+    }
+    groups
+}
+
 fn block_row(
     ui: &mut Ui,
     k: usize,
@@ -1101,15 +1332,19 @@ fn block_row(
         ui.painter()
             .rect_filled(rect, sizes::RADIUS as f32, colors::HOVER);
     }
-    let galley = WidgetText::from(RichText::new(text).color(colors::TEXT)).into_galley(
+    let (name, _) = block_parts(text);
+    let galley = WidgetText::from(RichText::new(name).color(colors::TEXT)).into_galley(
         ui,
         Some(TextWrapMode::Truncate),
-        rect.width() - 12.0,
+        rect.width() - TREE_INDENT - 6.0,
         FontSelection::Default,
     );
     let elided = galley.elided;
     ui.painter().galley(
-        egui::pos2(rect.min.x + 6.0, rect.center().y - galley.size().y / 2.0),
+        egui::pos2(
+            rect.min.x + TREE_INDENT,
+            rect.center().y - galley.size().y / 2.0,
+        ),
         galley,
         colors::TEXT,
     );
@@ -1316,12 +1551,14 @@ mod tests {
             objects: vec![
                 ObjectItem {
                     name: "chegada".into(),
+                    kind: "Source".into(),
                     kind_label: "Fonte".into(),
                     problems: 1,
                     warnings: 0,
                 },
                 ObjectItem {
                     name: "fila".into(),
+                    kind: "Queue".into(),
                     kind_label: "Fila".into(),
                     problems: 0,
                     warnings: 0,
@@ -1430,6 +1667,123 @@ mod tests {
             },
             ..SimView::default()
         }
+    }
+
+    fn item(name: &str, kind: &str, label: &str, problems: usize) -> ObjectItem {
+        ObjectItem {
+            name: name.into(),
+            kind: kind.into(),
+            kind_label: label.into(),
+            problems,
+            warnings: 0,
+        }
+    }
+
+    #[test]
+    fn the_tree_groups_the_objects_by_kind_in_flow_order() {
+        let objects = vec![
+            item("saida", "Sink", "Saída", 0),
+            item("torno", "Processor", "Processador", 1),
+            item("operador", "Transporter", "Transportador", 0),
+            item("fresa", "Processor", "Processador", 0),
+            item("chegada", "Source", "Fonte", 0),
+            item("tanque", "Tank", "Tanque", 0),
+        ];
+        let g = tree_groups(&objects, "");
+        let shape: Vec<(&str, Vec<&str>)> = g
+            .iter()
+            .map(|g| {
+                (
+                    g.label.as_str(),
+                    g.items.iter().map(|o| o.name.as_str()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            vec![
+                ("Fonte", vec!["chegada"]),
+                ("Processador", vec!["torno", "fresa"]),
+                ("Saída", vec!["saida"]),
+                ("Transportador", vec!["operador"]),
+                ("Tanque", vec!["tanque"]),
+            ]
+        );
+        assert_eq!(g[1].color(), colors::ERROR, "a problem in one of them");
+        assert_eq!(g[0].color(), colors::TEXT);
+        // The search keeps only what it finds, by name or by kind.
+        let g = tree_groups(&objects, "proc");
+        assert_eq!(g.len(), 1);
+        assert_eq!(g[0].items.len(), 2);
+        let g = tree_groups(&objects, "fresa");
+        assert_eq!((g.len(), g[0].items.len()), (1, 1));
+        assert!(tree_groups(&objects, "nada").is_empty());
+    }
+
+    #[test]
+    fn a_kind_of_the_tree_folds_and_opens() {
+        let mut p = Panel::new();
+        let e = edit_view();
+        let s = SimView::default();
+        p.frame(true, &e, &s, vec![]);
+        assert_eq!(p.reg.get("Arvore_Fonte").unwrap().text, "Fonte (1)");
+        assert_eq!(p.reg.get("Arvore_Fila").and_then(|w| w.checked), Some(true));
+        // The kind sits above its objects.
+        let kind = p.reg.get("Arvore_Fila").unwrap().rect;
+        let row = p.reg.get("Objeto_fila").unwrap().rect;
+        assert!(row.min.y >= kind.max.y - 0.5, "{kind:?} {row:?}");
+        let click = |p: &mut Panel, name: &str| {
+            let at = p.center(name);
+            for ev in [moved(at), press(at, true), press(at, false)] {
+                p.frame(true, &e, &s, vec![ev]);
+            }
+            p.frame(true, &e, &s, vec![]);
+        };
+        click(&mut p, "Arvore_Fila");
+        assert!(!p.reg.knows("Objeto_fila"), "folded");
+        assert!(p.reg.knows("Objeto_chegada"), "the other kind stays open");
+        assert_eq!(
+            p.reg.get("Arvore_Fila").and_then(|w| w.checked),
+            Some(false)
+        );
+        // A search opens what it finds, folded or not.
+        p.mem.search = "fila".into();
+        p.frame(true, &e, &s, vec![]);
+        assert!(p.reg.knows("Objeto_fila"));
+        p.mem.search.clear();
+        p.frame(true, &e, &s, vec![]);
+        click(&mut p, "Arvore_Fila");
+        assert!(p.reg.knows("Objeto_fila"), "open again");
+    }
+
+    #[test]
+    fn the_blocks_of_the_scene_go_under_their_kinds() {
+        let blocks: Vec<String> = [
+            "chegada (Fonte)",
+            "torno (Processador)",
+            "fresa (Processador)",
+            "saida (Saída)",
+            "sem tipo",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let g = block_groups(&blocks);
+        let shape: Vec<(&str, Vec<usize>)> = g
+            .iter()
+            .map(|(l, b)| (l.as_str(), b.iter().map(|(k, _)| *k).collect()))
+            .collect();
+        assert_eq!(
+            shape,
+            vec![
+                ("Fonte", vec![0]),
+                ("Processador", vec![1, 2]),
+                ("Saída", vec![3]),
+                ("", vec![4]),
+            ]
+        );
+        assert_eq!(block_parts("fila (Fila)"), ("fila", "Fila"));
+        assert_eq!(block_parts("a (b) (Fila)"), ("a (b)", "Fila"));
     }
 
     #[test]

@@ -280,6 +280,25 @@ pub fn section_title(id: &str) -> &str {
     }
 }
 
+/// The name of a kind given as the model file writes it (`"Source"` → "Fonte"), in the
+/// language of now; `None` for what is not a core kind (a fluid node).
+pub fn kind_name(id: &str) -> Option<&'static str> {
+    Some(tx(match id {
+        "Source" => "godot-objeto-fonte",
+        "Queue" => "godot-objeto-fila",
+        "Processor" => "godot-objeto-processador",
+        "Combiner" => "godot-objeto-combinador",
+        "Separator" => "godot-objeto-separador",
+        "Sink" => "godot-objeto-saida",
+        "Transporter" => "godot-objeto-transportador",
+        "Crane" => "godot-objeto-ponte-rolante",
+        "Dispatcher" => "godot-objeto-despachante",
+        "Conveyor" => "godot-objeto-esteira",
+        "Rack" => "godot-objeto-rack",
+        _ => return None,
+    }))
+}
+
 /// Portuguese name of an object kind.
 pub fn kind_label(kind: &ObjectKind) -> &'static str {
     match kind {

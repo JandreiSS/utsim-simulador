@@ -1628,6 +1628,7 @@ impl UtsimUi {
                         // A model of a line shows the line's words for the kinds.
                         kind_label: crate::linha::kind_label(d.bind().editor.model(), o.kind)
                             .unwrap_or_else(|| o.kind_label.to_owned()),
+                        kind: o.kind.to_owned(),
                         name: o.name,
                         problems: o.problems,
                         warnings: o.warnings,

@@ -1401,7 +1401,10 @@ godot-ui-left-escritorio_e_processos = Escritório e processos
 godot-ui-left-q_e_s = Q e S
 godot-ui-left-qualidade_e_seguranca = Qualidade e segurança
 godot-ui-left-biblioteca = Biblioteca de objetos
-godot-ui-left-objetos = Objetos
+godot-ui-left-objetos = Árvore do modelo
+godot-ui-left-execucao = Execução
+godot-ui-left-exibicao = Exibição
+godot-ui-left-clique_para_focar = Clique num objeto para focar a câmera nele; com a câmera Seguir, ela passa a acompanhá-lo
 godot-ui-left-mostrar_obstaculos_e_folgas = Mostrar obstáculos e folgas
 godot-ui-left-mostra_a_area_ocupada_dos = Mostra a área ocupada dos objetos, as paredes, a folga dos recursos e o ponto de acesso de cada objeto (arraste-o com a ferramenta Selecionar)
 godot-ui-left-nada_com_esse_nome = Nada com esse nome.
@@ -1421,14 +1424,13 @@ godot-ui-left-aviso_s =
         [one] aviso
        *[other] avisos
     }
-godot-ui-left-simular_de_novo = Simular de novo
+godot-ui-left-simular_de_novo = Executar de novo
 godot-ui-left-roda_as_replicacoes_outra_vez = Roda as replicações outra vez
-godot-ui-left-blocos_clique_para_focar = Blocos (clique para focar)
 godot-ui-left-fluxos = Fluxos
 godot-ui-left-fluxos_de_tokens_em_2d = Fluxos de tokens em 2D, com as contagens no tempo
 godot-ui-left-gravar_replay = Gravar replay
 godot-ui-left-grava_o_replay_desta_replicacao = Grava o replay desta replicação em .json (abre de novo com Abrir)
-godot-ui-left-rotulos = Rótulos
+godot-ui-left-rotulos = Nomes dos objetos
 godot-ui-left-os_nomes_dos_blocos_sobre = Os nomes dos blocos sobre a cena
 godot-ui-left-sombras = Sombras
 godot-ui-left-as_sombras_do_sol_desligadas = As sombras do sol (desligadas, a cena fica mais leve)

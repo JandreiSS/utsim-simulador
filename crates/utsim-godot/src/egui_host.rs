@@ -1062,6 +1062,7 @@ mod tests {
             objects: (0..40)
                 .map(|k| ObjectItem {
                     name: format!("objeto_com_um_nome_comprido_{k}"),
+                    kind: "Processor".into(),
                     kind_label: "Processador".into(),
                     problems: k % 3,
                     warnings: k % 2,

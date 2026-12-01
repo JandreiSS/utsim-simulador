@@ -1544,6 +1544,14 @@ impl UtsimDocument {
             .map_or_else(GString::new, |t| GString::from(t.as_str()))
     }
 
+    /// The name of a core kind as the panels call it (`"Source"` → "Fonte"), in the
+    /// language of now; the kind itself when it is not a core kind.
+    #[func]
+    fn kind_name(&self, kind: GString) -> GString {
+        let kind = kind.to_string();
+        GString::from(crate::schema::kind_name(&kind).unwrap_or(kind.as_str()))
+    }
+
     /// The scene of one object of palette entry `id` at the origin (the ghost shown while
     /// placing it), or `null`.
     #[func]

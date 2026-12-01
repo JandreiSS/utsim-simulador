@@ -1421,9 +1421,10 @@ func _show_playback() -> void:
 	_draw_grid(info)
 	_block_labels = PackedStringArray()
 	for b in cena.blocks:
-		# A model of a specialised line names the kinds with the line's words.
+		# A model of a specialised line names the kinds with the line's words; the others
+		# use the names of the panels (Fonte, Fila, Processador...).
 		var term: String = doc.kind_term(b["kind"])
-		_block_labels.append("%s (%s)" % [b["name"], term if term != "" else b["kind"]])
+		_block_labels.append("%s (%s)" % [b["name"], term if term != "" else doc.kind_name(b["kind"])])
 	if ui != null:
 		ui.set_flows_playback(playback)
 	if ui != null:

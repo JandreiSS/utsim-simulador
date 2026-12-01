@@ -1401,7 +1401,10 @@ godot-ui-left-escritorio_e_processos = Office and processes
 godot-ui-left-q_e_s = Q and S
 godot-ui-left-qualidade_e_seguranca = Quality and safety
 godot-ui-left-biblioteca = Object library
-godot-ui-left-objetos = Objects
+godot-ui-left-objetos = Model tree
+godot-ui-left-execucao = Run
+godot-ui-left-exibicao = Display
+godot-ui-left-clique_para_focar = Click an object to aim the camera at it; with the Follow camera, it follows that object
 godot-ui-left-mostrar_obstaculos_e_folgas = Show obstacles and clearances
 godot-ui-left-mostra_a_area_ocupada_dos = Shows the footprint of the objects, the walls, the clearance of the resources and each object's access point (drag it with the Select tool)
 godot-ui-left-nada_com_esse_nome = Nothing with that name.
@@ -1421,14 +1424,13 @@ godot-ui-left-aviso_s =
         [one] warning
        *[other] warnings
     }
-godot-ui-left-simular_de_novo = Simulate again
+godot-ui-left-simular_de_novo = Run again
 godot-ui-left-roda_as_replicacoes_outra_vez = Runs the replications again
-godot-ui-left-blocos_clique_para_focar = Blocks (click to focus)
 godot-ui-left-fluxos = Flows
 godot-ui-left-fluxos_de_tokens_em_2d = Token flows in 2D, with counts over time
 godot-ui-left-gravar_replay = Record replay
 godot-ui-left-grava_o_replay_desta_replicacao = Writes the replay of this replication to .json (opens again with Open)
-godot-ui-left-rotulos = Labels
+godot-ui-left-rotulos = Object names
 godot-ui-left-os_nomes_dos_blocos_sobre = The block names over the scene
 godot-ui-left-sombras = Shadows
 godot-ui-left-as_sombras_do_sol_desligadas = The sun's shadows (off, the scene is lighter)
