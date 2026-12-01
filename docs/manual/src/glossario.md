@@ -4,16 +4,18 @@ Termos do UTSim em português, com os equivalentes em inglês usados na literatu
 
 ## Objetos
 
+Os nomes da coluna UTSim são os do UTSim 3D. Até a versão 0.2.0-dev.56 a Fonte se chamava Chegada, a Fila se chamava Espera, o Processador se chamava Processo, o Combinador se chamava Montagem, o Separador se chamava Desmontagem e o Rack se chamava Porta-paletes. O arquivo do modelo não mudou.
+
 | UTSim | Nome no arquivo | Termo em inglês | Observação |
 |---|---|---|---|
-| Chegada | `Source` | Source | cria itens |
+| Fonte | `Source` | Source | cria itens |
 | Fila | `Queue` | Queue | buffer; pode formar lotes |
-| Processo | `Processor` | Processor | máquina ou posto; `capacity` > 1 faz máquinas em paralelo |
-| Montagem | `Combiner` | Combiner | junta contêiner e componentes |
-| Desmontagem | `Separator` | Separator | desembala ou divide |
+| Processador | `Processor` | Processor | máquina ou posto; `capacity` > 1 faz máquinas em paralelo |
+| Combinador | `Combiner` | Combiner | junta contêiner e componentes |
+| Separador | `Separator` | Separator | desembala ou divide |
 | Saída | `Sink` | Sink | destrói o item |
 | Esteira | `Conveyor` | Conveyor | cinemática, com ou sem acúmulo |
-| Porta-paletes | `Rack` | Rack | armazenagem endereçada |
+| Rack | `Rack` | Rack | porta-paletes: armazenagem endereçada |
 | Transportador | `Transporter` | Transporter / operator / AGV | pessoa ou veículo |
 | Despachante | `Dispatcher` | Dispatcher | reparte tarefas a uma equipe |
 | Rede de caminhos | `network` | path network (A*) | corredores dos veículos |

@@ -122,25 +122,52 @@ pub const DEFAULT_HISTOGRAM_BINS: usize = 20;
 /// it right after "Fila", which stays FIFO).
 pub const STACK_ID: &str = "QueueLifo";
 
-/// The object library of the Godot editor: [`utsim_edit::PALETTE`] with the queue called
-/// "Espera" (named `espera`, `espera_2`...): FIFO or LIFO is its "Política de acesso", not
-/// a second entry. `STACK_ID` still adds a LIFO wait (older scripts), but is not listed.
+/// The names the Godot editor gives the core kinds, the usual ones of discrete-event
+/// simulation: library id, label (Portuguese; [`library_label`] gives the language of now)
+/// and the base of the names of new objects (`fonte`, `fonte_2`...). The model file is
+/// not touched: the kinds stay `Source`, `Queue`... and an object keeps the name it has.
+pub const KIND_NAMES: [(&str, &str, &str); 6] = [
+    ("Source", "Fonte", "fonte"),
+    ("Queue", "Fila", "fila"),
+    ("Processor", "Processador", "processador"),
+    ("Combiner", "Combinador", "combinador"),
+    ("Separator", "Separador", "separador"),
+    ("Rack", "Rack", "rack"),
+];
+
+/// The object library of the Godot editor: [`utsim_edit::PALETTE`] with the names of
+/// [`KIND_NAMES`]. The queue is one entry: FIFO or LIFO is its "Política de acesso", not
+/// a second entry. `STACK_ID` still adds a LIFO queue (older scripts), but is not listed.
 pub fn palette() -> Vec<PaletteEntry> {
     utsim_edit::PALETTE
         .into_iter()
-        .map(|e| {
-            if e.id == "Queue" {
-                PaletteEntry {
-                    label: "Espera",
-                    name_base: "espera",
-                    ..e
-                }
-            } else {
-                e
-            }
+        .map(|e| match KIND_NAMES.iter().find(|k| k.0 == e.id) {
+            Some((_, label, name_base)) => PaletteEntry {
+                label,
+                name_base,
+                ..e
+            },
+            None => e,
         })
         .chain(path_tools())
         .collect()
+}
+
+/// The label of a library entry in the language of now: the core kinds by
+/// [`crate::schema`]'s names (the same word in the library, the model tree and the
+/// properties), the rest as the family names them.
+pub fn library_label(id: &str, label: &str) -> String {
+    let key = match id {
+        "Source" => "godot-objeto-fonte",
+        "Queue" | STACK_ID => "godot-objeto-fila",
+        "Processor" => "godot-objeto-processador",
+        "Combiner" => "godot-objeto-combinador",
+        "Separator" => "godot-objeto-separador",
+        "Sink" => "godot-objeto-saida",
+        "Rack" => "godot-objeto-rack",
+        _ => return utsim_edit::texto::rotulo_de(id, label).to_owned(),
+    };
+    tx(key).to_owned()
 }
 
 /// As três ferramentas de desenho por nós ([`crate::path_edit`]): não se colocam com um
@@ -1236,9 +1263,9 @@ mod tests {
             e.add(id, [3.0 * i as f64, 0.0, 0.0]).unwrap();
         }
         for (a, b) in [
-            ("chegada", "espera"),
-            ("espera", "processo"),
-            ("processo", "saida"),
+            ("fonte", "fila"),
+            ("fila", "processador"),
+            ("processador", "saida"),
         ] {
             e.connect(a, b).unwrap();
         }
@@ -1263,9 +1290,9 @@ mod tests {
         let mut e = line();
         assert!(e.doc.issues().is_empty(), "{:?}", e.doc.issues());
         assert_eq!(e.objects().len(), 4);
-        assert_eq!(e.objects()[2].kind_label, "Processo");
+        assert_eq!(e.objects()[2].kind_label, "Processador");
         e.set_property(
-            "processo",
+            "processador",
             "process",
             &Value::Text("Const(2.0)".into()),
             &[],
@@ -1300,16 +1327,106 @@ mod tests {
         definir_nesta_thread(None);
     }
 
+    /// The names changed on screen only: a model saved before, with the objects the
+    /// library used to name `chegada`, `espera` and `processo`, opens, shows the kinds by
+    /// their names of now, runs and is saved with the names it had; the next object from
+    /// the library takes the new base.
+    #[test]
+    fn a_model_with_the_old_default_names_opens_and_runs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("antigo.ron");
+        std::fs::write(
+            &path,
+            r#"Model(name: "antigo", run: (stop_time: 200.0, seed: 1, replications: 2),
+            objects: [
+                (name: "chegada", kind: Source(interarrival: Exp(mean: 5.0)), position: (0.0, 0.0, 0.0)),
+                (name: "espera", kind: Queue(), position: (3.0, 0.0, 0.0)),
+                (name: "processo", kind: Processor(process: Const(2.0)), position: (6.0, 0.0, 0.0)),
+                (name: "saida", kind: Sink, position: (9.0, 0.0, 0.0)),
+            ],
+            connections: [("chegada", "espera"), ("espera", "processo"), ("processo", "saida")])"#,
+        )
+        .unwrap();
+        let mut e = Editor::open(&path).unwrap();
+        assert!(e.doc.issues().is_empty(), "{:?}", e.doc.issues());
+        let rows: Vec<(String, &str)> = e
+            .objects()
+            .into_iter()
+            .map(|o| (o.name, o.kind_label))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("chegada".to_owned(), "Fonte"),
+                ("espera".to_owned(), "Fila"),
+                ("processo".to_owned(), "Processador"),
+                ("saida".to_owned(), "Saída"),
+            ]
+        );
+        assert!(e.model().run_replications().is_ok());
+        // New objects take the new base, beside the old names.
+        assert_eq!(e.add("Source", [0.0, 4.0, 0.0]).unwrap(), "fonte");
+        assert_eq!(e.add("Queue", [3.0, 4.0, 0.0]).unwrap(), "fila");
+        assert_eq!(e.add("Processor", [6.0, 4.0, 0.0]).unwrap(), "processador");
+        assert_eq!(
+            e.add("Processor", [6.0, 8.0, 0.0]).unwrap(),
+            "processador_2"
+        );
+        for (id, base) in [
+            ("Combiner", "combinador"),
+            ("Separator", "separador"),
+            ("Rack", "rack"),
+        ] {
+            assert_eq!(e.add(id, [12.0, 4.0, 0.0]).unwrap(), base, "{id}");
+        }
+        e.doc.save().unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        for name in [
+            "\"chegada\"",
+            "\"espera\"",
+            "\"processo\"",
+            "Source(",
+            "Queue(",
+            "Processor(",
+        ] {
+            assert!(saved.contains(name), "{name}: {saved}");
+        }
+    }
+
+    /// The library, the object list and the properties call a kind by the same word, in
+    /// every language.
+    #[test]
+    fn the_library_names_the_kinds_as_the_panels_do() {
+        use utsim_idiomas::{Idioma, definir_nesta_thread};
+        for (lang, source, queue) in [
+            (Idioma::PtBr, "Fonte", "Fila"),
+            (Idioma::En, "Source", "Queue"),
+            (Idioma::Es, "Fuente", "Cola"),
+        ] {
+            definir_nesta_thread(Some(lang));
+            assert_eq!(library_label("Source", "Fonte"), source);
+            assert_eq!(library_label("Queue", "Fila"), queue);
+            assert_eq!(library_label(STACK_ID, "Fila"), queue);
+        }
+        definir_nesta_thread(Some(Idioma::PtBr));
+        for (id, label, _) in KIND_NAMES {
+            assert_eq!(library_label(id, label), label, "{id}");
+        }
+        // The rest keeps the family's names.
+        assert_eq!(library_label("Operator", "Operador"), "Operador");
+        definir_nesta_thread(None);
+    }
+
     #[test]
     fn the_wait_is_one_entry_and_its_policy_chooses_lifo_or_a_priority() {
         let p = palette();
         assert!(p.iter().all(|e| e.id != STACK_ID), "no second entry");
         let q = p.iter().find(|e| e.id == "Queue").unwrap();
-        assert_eq!((q.label, q.name_base), ("Espera", "espera"));
+        assert_eq!((q.label, q.name_base), ("Fila", "fila"));
         let mut e = line();
         let name = e.add("Queue", [0.0, 6.0, 0.0]).unwrap();
-        assert_eq!(name, "espera_2");
-        assert_eq!(e.objects().last().unwrap().kind_label, "Espera");
+        assert_eq!(name, "fila_2");
+        assert_eq!(e.objects().last().unwrap().kind_label, "Fila");
         let policy = |e: &Editor, n: &str| {
             schema::object_fields(e.model(), object(e, n))
                 .into_iter()
@@ -1329,7 +1446,7 @@ mod tests {
             crate::playback::Playback::new(&edit_replay(e.model()), Some(e.model()), None, false);
         let at = pb.blocks.iter().position(|b| b.name == name).unwrap();
         assert!(pb.blocks[at].stack);
-        assert_eq!(pb.frame(0.0).label[at], "espera_2 · LIFO");
+        assert_eq!(pb.frame(0.0).label[at], "fila_2 · LIFO");
         // A priority: FIFO plus `order`, never LIFO with `order` (the model's rule).
         e.set_property(&name, "discipline", &Value::Text("Desc".into()), &[])
             .unwrap();
@@ -1402,11 +1519,11 @@ mod tests {
         let mut e = line();
         let agv = e.add("Agv", [0.0, 5.0, 0.0]).unwrap();
         assert_eq!(agv, "agv");
-        let err = e.connect("espera", &agv).unwrap_err();
+        let err = e.connect("fila", &agv).unwrap_err();
         assert!(err.contains("nó laranja"), "{err}");
-        assert!(e.connect("espera", "espera").is_err());
+        assert!(e.connect("fila", "fila").is_err());
         assert!(
-            e.connect("espera", "processo").is_err(),
+            e.connect("fila", "processador").is_err(),
             "already connected"
         );
     }
@@ -1416,12 +1533,12 @@ mod tests {
         let mut e = line();
         e.add("Sink", [6.0, 3.0, 0.0]).unwrap();
         e.add("Sink", [6.0, 6.0, 0.0]).unwrap();
-        e.connect("processo", "saida_2").unwrap();
-        e.connect("processo", "saida_3").unwrap();
+        e.connect("processador", "saida_2").unwrap();
+        e.connect("processador", "saida_3").unwrap();
         let ports: Vec<(String, usize)> = e
             .connections()
             .into_iter()
-            .filter(|c| c.from == "processo")
+            .filter(|c| c.from == "processador")
             .map(|c| (c.to, c.port))
             .collect();
         assert_eq!(
@@ -1432,26 +1549,26 @@ mod tests {
                 ("saida_3".into(), 3)
             ]
         );
-        e.move_connection("processo", 2, -2).unwrap();
+        e.move_connection("processador", 2, -2).unwrap();
         assert_eq!(
-            e.outputs("processo"),
+            e.outputs("processador"),
             names(&["saida_3", "saida", "saida_2"])
         );
-        e.move_connection("processo", 0, 1).unwrap();
+        e.move_connection("processador", 0, 1).unwrap();
         assert_eq!(
-            e.outputs("processo"),
+            e.outputs("processador"),
             names(&["saida", "saida_3", "saida_2"])
         );
-        assert!(e.move_connection("processo", 2, 1).is_err());
+        assert!(e.move_connection("processador", 2, 1).is_err());
         // One undo step per reorder.
         e.doc.undo();
         assert_eq!(
-            e.outputs("processo"),
+            e.outputs("processador"),
             names(&["saida_3", "saida", "saida_2"])
         );
-        assert_eq!(e.outputs("chegada"), names(&["espera"]));
-        e.disconnect("processo", "saida").unwrap();
-        assert_eq!(e.outputs("processo"), names(&["saida_3", "saida_2"]));
+        assert_eq!(e.outputs("fonte"), names(&["fila"]));
+        e.disconnect("processador", "saida").unwrap();
+        assert_eq!(e.outputs("processador"), names(&["saida_3", "saida_2"]));
     }
 
     fn yaw(e: &Editor, name: &str) -> Option<f64> {
@@ -1464,25 +1581,25 @@ mod tests {
         let mut e = line();
         e.add("Transporter", [0.0, 5.0, 0.0]).unwrap();
         let mobile = e.model().objects.last().unwrap().name.clone();
-        let sel = names(&["espera", "processo", &mobile]);
+        let sel = names(&["fila", "processador", &mobile]);
         assert_eq!(e.rotate_by(&sel, 90.0), Ok(2), "the mobile does not turn");
         assert_eq!(
-            (yaw(&e, "espera"), yaw(&e, "processo")),
+            (yaw(&e, "fila"), yaw(&e, "processador")),
             (Some(90.0), Some(90.0))
         );
         assert_eq!(yaw(&e, &mobile), None);
         // Shift+R twice from 90: 0 clears the yaw (no visual left), then 270.
         e.rotate_by(&sel, -90.0).unwrap();
-        assert_eq!(yaw(&e, "espera"), None);
-        let espera = e.model().objects.iter().find(|o| o.name == "espera");
+        assert_eq!(yaw(&e, "fila"), None);
+        let espera = e.model().objects.iter().find(|o| o.name == "fila");
         assert!(espera.unwrap().visual.is_none(), "a tidy file");
         e.rotate_by(&sel, -90.0).unwrap();
-        assert_eq!(yaw(&e, "processo"), Some(270.0));
+        assert_eq!(yaw(&e, "processador"), Some(270.0));
         // Each press is one step.
         e.doc.undo();
-        assert_eq!((yaw(&e, "espera"), yaw(&e, "processo")), (None, None));
+        assert_eq!((yaw(&e, "fila"), yaw(&e, "processador")), (None, None));
         e.doc.undo();
-        assert_eq!(yaw(&e, "processo"), Some(90.0));
+        assert_eq!(yaw(&e, "processador"), Some(90.0));
         assert!(e.rotate_by(&names(&[&mobile]), 15.0).is_err());
         assert!(e.rotate_by(&[], 15.0).is_err());
         // Other looks are kept.
@@ -1499,7 +1616,7 @@ mod tests {
         let mut e = line();
         // A belt below the wait, feeding it: drawn heading up the plan, 90°.
         let belt = e.add("Conveyor", [3.0, -4.0, 0.0]).unwrap();
-        e.connect(&belt, "espera").unwrap();
+        e.connect(&belt, "fila").unwrap();
         let obj = |e: &Editor| {
             e.model()
                 .objects
@@ -1544,12 +1661,12 @@ mod tests {
         let mut e = line();
         e.begin_rotate();
         for d in [15.0, 30.0, 45.0, -90.0, 450.0] {
-            e.rotate_drag("processo", d).unwrap();
+            e.rotate_drag("processador", d).unwrap();
         }
         e.end_drag();
-        assert_eq!(yaw(&e, "processo"), Some(90.0));
+        assert_eq!(yaw(&e, "processador"), Some(90.0));
         e.doc.undo();
-        assert_eq!(yaw(&e, "processo"), None);
+        assert_eq!(yaw(&e, "processador"), None);
         assert_eq!(normal_degrees(-15.0), 345.0);
         assert_eq!(normal_degrees(360.0 - 1e-9), 0.0);
         assert!(e.rotate_drag("nada", 15.0).is_err());
@@ -1558,46 +1675,42 @@ mod tests {
     #[test]
     fn a_drag_is_one_undo_step_and_nudge_moves_by_the_step() {
         let mut e = line();
-        let sel = names(&["espera", "processo"]);
+        let sel = names(&["fila", "processador"]);
         e.begin_drag(&sel);
         for k in 1..=5 {
             e.drag([k as f64, 0.5 * k as f64], 0.0).unwrap();
         }
         e.end_drag();
-        assert_eq!(position(&e, "espera"), [8.0, 2.5, 0.0]);
-        assert_eq!(position(&e, "processo"), [11.0, 2.5, 0.0]);
+        assert_eq!(position(&e, "fila"), [8.0, 2.5, 0.0]);
+        assert_eq!(position(&e, "processador"), [11.0, 2.5, 0.0]);
         e.doc.undo();
-        assert_eq!(position(&e, "espera"), [3.0, 0.0, 0.0]);
+        assert_eq!(position(&e, "fila"), [3.0, 0.0, 0.0]);
         e.nudge(&sel, [0.0, -1.0]).unwrap();
-        assert_eq!(position(&e, "processo"), [6.0, -1.0, 0.0]);
+        assert_eq!(position(&e, "processador"), [6.0, -1.0, 0.0]);
         assert!(e.drag([1.0, 1.0], 0.0).is_err(), "no drag going on");
         e.begin_drag(&sel);
         e.drag([0.3, 0.8], 1.0).unwrap();
         e.end_drag();
-        assert_eq!(
-            position(&e, "espera"),
-            [3.0, 0.0, 0.0],
-            "snapped to the grid"
-        );
+        assert_eq!(position(&e, "fila"), [3.0, 0.0, 0.0], "snapped to the grid");
     }
 
     #[test]
     fn copy_paste_cut_and_duplicate() {
         let mut e = line();
-        assert_eq!(e.copy(&names(&["espera", "processo"])), 2);
+        assert_eq!(e.copy(&names(&["fila", "processador"])), 2);
         let pasted = e.paste().unwrap();
-        assert_eq!(pasted, names(&["espera_2", "processo_2"]));
-        assert_eq!(position(&e, "espera_2"), [5.0, -2.0, 0.0]);
-        assert!(e.outputs("espera_2").contains(&"processo_2".to_string()));
+        assert_eq!(pasted, names(&["fila_2", "processador_2"]));
+        assert_eq!(position(&e, "fila_2"), [5.0, -2.0, 0.0]);
+        assert!(e.outputs("fila_2").contains(&"processador_2".to_string()));
         let again = e.paste().unwrap();
         assert_eq!(position(&e, again[0].as_str()), [7.0, -4.0, 0.0]);
         let dup = e.duplicate(&names(&["saida"])).unwrap();
         assert_eq!(dup, names(&["saida_2"]));
-        assert_eq!(e.cut(&names(&["chegada"])).unwrap(), 1);
-        assert!(!e.model().objects.iter().any(|o| o.name == "chegada"));
-        assert_eq!(e.paste().unwrap(), names(&["chegada"]));
+        assert_eq!(e.cut(&names(&["fonte"])).unwrap(), 1);
+        assert!(!e.model().objects.iter().any(|o| o.name == "fonte"));
+        assert_eq!(e.paste().unwrap(), names(&["fonte"]));
         assert_eq!(
-            position(&e, "chegada"),
+            position(&e, "fonte"),
             [0.0, 0.0, 0.0],
             "a cut pastes back in place"
         );
@@ -1607,16 +1720,16 @@ mod tests {
     #[test]
     fn align_and_distribute() {
         let mut e = line();
-        e.nudge(&names(&["espera"]), [0.0, 2.0]).unwrap();
-        e.align(&names(&["chegada", "espera", "processo"]), "topo")
+        e.nudge(&names(&["fila"]), [0.0, 2.0]).unwrap();
+        e.align(&names(&["fonte", "fila", "processador"]), "topo")
             .unwrap();
-        assert_eq!(position(&e, "processo")[1], 2.0);
-        e.nudge(&names(&["espera"]), [1.0, 0.0]).unwrap();
-        e.distribute(&names(&["chegada", "espera", "processo"]), "x")
+        assert_eq!(position(&e, "processador")[1], 2.0);
+        e.nudge(&names(&["fila"]), [1.0, 0.0]).unwrap();
+        e.distribute(&names(&["fonte", "fila", "processador"]), "x")
             .unwrap();
-        assert_eq!(position(&e, "espera")[0], 3.0);
-        assert!(e.align(&names(&["espera"]), "esquerda").is_err());
-        assert!(e.align(&names(&["espera", "saida"]), "nada").is_err());
+        assert_eq!(position(&e, "fila")[0], 3.0);
+        assert!(e.align(&names(&["fila"]), "esquerda").is_err());
+        assert!(e.align(&names(&["fila", "saida"]), "nada").is_err());
     }
 
     #[test]
@@ -1624,17 +1737,17 @@ mod tests {
         let mut e = Editor::new("t");
         e.add("Processor", [0.0; 3]).unwrap();
         e.add("Processor", [2.0, 0.0, 0.0]).unwrap();
-        let p = e.properties("processo");
-        assert_eq!(p.kind_label, "Processo");
+        let p = e.properties("processador");
+        assert_eq!(p.kind_label, "Processador");
         assert!(
             !p.problems.is_empty(),
             "a processor with no input is a problem"
         );
         e.set_property(
-            "processo",
+            "processador",
             "capacity",
             &Value::Int(3),
-            &names(&["processo_2"]),
+            &names(&["processador_2"]),
         )
         .unwrap();
         let caps: Vec<String> = e
@@ -1651,14 +1764,14 @@ mod tests {
         );
         // Look edits of one gesture are one step.
         e.set_property(
-            "processo",
+            "processador",
             "visual.color",
             &Value::Text("#102030".into()),
             &[],
         )
         .unwrap();
         e.set_property(
-            "processo",
+            "processador",
             "visual.color",
             &Value::Text("#405060".into()),
             &[],
@@ -1677,7 +1790,7 @@ mod tests {
         let mut e = line();
         e.apply(Command::Connect {
             from: "saida".into(),
-            to: "chegada".into(),
+            to: "fonte".into(),
         })
         .unwrap();
         e.add("Dispatcher", [0.0, 9.0, 0.0]).unwrap();
@@ -1726,9 +1839,10 @@ mod tests {
             e.set_property(object, path, &v, &[])
                 .unwrap_or_else(|err| panic!("{object}.{path}: {err}"));
         };
-        // The library names it "espera"; the example calls it "fila".
-        set(&mut e, "espera", "name", Value::Text("fila".into()));
-        set(&mut e, "processo", "name", Value::Text("caixa".into()));
+        // The library names them "fonte" and "processador"; the example, "chegada" and
+        // "caixa" (the queue is "fila" in both).
+        set(&mut e, "fonte", "name", Value::Text("chegada".into()));
+        set(&mut e, "processador", "name", Value::Text("caixa".into()));
         set(&mut e, "chegada", "interarrival.mean", Value::Float(5.0));
         set(&mut e, "caixa", "process.family", Value::Int(2));
         set(&mut e, "caixa", "process.mean", Value::Float(4.0));
@@ -1783,7 +1897,7 @@ mod tests {
         let diff = model_differences(b.model(), a.model());
         assert!(diff.iter().any(|d| d.starts_with("nome:")), "{diff:?}");
         assert!(diff.iter().any(|d| d == "falta o objeto saida"), "{diff:?}");
-        assert!(diff.iter().any(|d| d.starts_with("ligações:")), "{diff:?}");
+        assert!(diff.iter().any(|d| d.starts_with("conexões:")), "{diff:?}");
         let diff = model_differences(a.model(), b.model());
         assert!(diff.iter().any(|d| d == "objeto a mais: saida"), "{diff:?}");
         assert!(file_differences(Path::new("nada.ron"), Path::new("nada.ron")).is_err());
@@ -1792,7 +1906,7 @@ mod tests {
     #[test]
     fn the_miniature_has_one_object_with_the_asset_asked() {
         let e = line();
-        let m = look_model(e.model(), "processo", "bancada_kenney").unwrap();
+        let m = look_model(e.model(), "processador", "bancada_kenney").unwrap();
         assert_eq!(m.objects.len(), 1);
         assert!(m.connections.is_empty());
         let o = &m.objects[0];
@@ -1801,7 +1915,7 @@ mod tests {
             o.visual.as_ref().unwrap().asset.as_deref(),
             Some("bancada_kenney")
         );
-        let m = look_model(e.model(), "processo", " ").unwrap();
+        let m = look_model(e.model(), "processador", " ").unwrap();
         assert_eq!(m.objects[0].visual, None, "the default look");
         assert!(look_model(e.model(), "nada", "").is_none());
         // It draws like any edit scene.

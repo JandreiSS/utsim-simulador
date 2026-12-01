@@ -2720,7 +2720,7 @@ mod tests {
         assert!(out.contains(&Effect::Connect {
             from: "espera".into(),
             to: "processo".into(),
-            ok: "Ligado: espera → processo.".into()
+            ok: "Conectado: espera → processo.".into()
         }));
         assert!(e.connect_from.is_empty());
         // Backwards: from the input node of saida to processo's block.
@@ -2759,7 +2759,7 @@ mod tests {
             from: "processo".into(),
             to: "operador".into(),
             operators: true,
-            ok: "Ligado: operador opera processo. Ctrl+Z desfaz.".into(),
+            ok: "Conectado: operador opera processo. Ctrl+Z desfaz.".into(),
             removed: false
         }));
         let q = e.block_screen("espera").unwrap();
@@ -2780,7 +2780,9 @@ mod tests {
         e.set_scene(blocks, conns, vec![line.clone()]);
         let q = e.block_screen("processo").unwrap();
         let out = drag(&mut e, node, q);
-        assert!(matches!(out.last(), Some(Effect::Status(s)) if s.starts_with("Já está ligado")));
+        assert!(
+            matches!(out.last(), Some(Effect::Status(s)) if s.starts_with("Já está conectado"))
+        );
         // A click on the line selects it; Del removes it with the same team_link.
         let (a, b) = e.team_ends(&line).unwrap();
         let q = screen(&e, lerp(a, b, 0.5));

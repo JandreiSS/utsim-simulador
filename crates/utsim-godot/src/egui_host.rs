@@ -1060,7 +1060,7 @@ mod tests {
             objects: (0..40)
                 .map(|k| ObjectItem {
                     name: format!("objeto_com_um_nome_comprido_{k}"),
-                    kind_label: "Processo".into(),
+                    kind_label: "Processador".into(),
                     problems: k % 3,
                     warnings: k % 2,
                 })
@@ -1211,7 +1211,7 @@ mod tests {
         );
         assert_eq!(
             h.reg.get("PainelVivo_Titulo").unwrap().text,
-            "inspecao (processo)"
+            "inspecao (processador)"
         );
         let panel = h.reg.get("PainelVivo").unwrap().rect;
         let bar = h.reg.get("BarraReproducao").unwrap().rect;

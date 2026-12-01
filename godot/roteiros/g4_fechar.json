@@ -22,7 +22,7 @@
 		{"fechar_janela": true},
 		{"conferir": {"fechou": true, "pergunta_aberta": false}},
 		{"nota": "Com mudança de novo, Descartar fecha."},
-		{"clicar": {"objeto": "processo"}},
+		{"clicar": {"objeto": "processador"}},
 		{"tecla": "delete"},
 		{"conferir": {"objetos": 0, "sujo": true}},
 		{"fechar_janela": true},

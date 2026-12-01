@@ -566,11 +566,9 @@ fn library(
                         ui.add_space(4.0);
                     }
                     ui.label(
-                        RichText::new(utsim_edit::texto::rotulo_categoria(short_category(
-                            &e.category,
-                        )))
-                        .size(10.5)
-                        .color(colors::TEXT_WEAK),
+                        RichText::new(category_title(&e.category))
+                            .size(10.5)
+                            .color(colors::TEXT_WEAK),
                     );
                     last = Some(e.category.as_str());
                 }
@@ -580,13 +578,19 @@ fn library(
     named_area(ui, reg, "Biblioteca", area.inner_rect);
 }
 
-/// The label of a library entry in the language of now: the core entries by id (the queue
-/// is "Espera" in this editor), the lines' presets as their file names them.
+/// The label of a library entry in the language of now: the core entries by id, the
+/// lines' presets as their file names them.
 fn entry_label(e: &Entry) -> String {
-    match e.id.as_str() {
-        "Queue" | "QueueLifo" => tx("godot-ui-left-espera").to_string(),
-        id => utsim_edit::texto::rotulo_de(id, &e.label).to_string(),
+    crate::document::library_label(&e.id, &e.label)
+}
+
+/// The title of a library category in the language of now: the family's, but its
+/// "Montagem" (the Combinador and the Separador) by what the two objects do.
+fn category_title(category: &str) -> &str {
+    if category == utsim_edit::CATEGORIES[1] {
+        return tx("godot-ui-left-combinar_e_separar");
     }
+    utsim_edit::texto::rotulo_categoria(short_category(category))
 }
 
 /// A line's category without the part in parentheses ("Lean Office (processos
@@ -1312,13 +1316,13 @@ mod tests {
             objects: vec![
                 ObjectItem {
                     name: "chegada".into(),
-                    kind_label: "Chegada".into(),
+                    kind_label: "Fonte".into(),
                     problems: 1,
                     warnings: 0,
                 },
                 ObjectItem {
                     name: "fila".into(),
-                    kind_label: "Espera".into(),
+                    kind_label: "Fila".into(),
                     problems: 0,
                     warnings: 0,
                 },

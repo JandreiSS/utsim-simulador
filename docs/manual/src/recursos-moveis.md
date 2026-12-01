@@ -230,7 +230,7 @@ Na interface 3D essas linhas aparecem nos dois modos, cada tipo com a sua cor e 
 
 ### Como ligar um operador a uma máquina (e a empilhadeira ao que ela transporta)
 
-1. No **Editar**, com a ferramenta **Selecionar** (a de sempre), coloque a máquina (**Processo**) e o **Operador**, pela Biblioteca.
+1. No **Editar**, com a ferramenta **Selecionar** (a de sempre), coloque a máquina (**Processador**) e o **Operador**, pela Biblioteca de objetos.
 2. Clique no operador. Ao lado dele aparece um **nó laranja** (o despachante de uma equipe tem o mesmo nó), e a barra de status lembra o que fazer.
 3. Arraste do nó laranja até a máquina e solte. Uma linha laranja tracejada acompanha o mouse enquanto você arrasta.
 4. Pronto: a linha tracejada fica entre o operador e a máquina, e a máquina passa a esperar o operador livre para a preparação e o processamento. Repita para cada máquina que ele atende.
@@ -239,14 +239,14 @@ Na interface 3D essas linhas aparecem nos dois modos, cada tipo com a sua cor e 
 
 A **empilhadeira** (e o transportador e o AGV) usa o mesmo nó laranja para dizer o que ela transporta:
 
-1. Coloque a empilhadeira e o objeto de onde saem os itens que ela leva (uma **Espera**, uma doca, uma chegada).
+1. Coloque a empilhadeira e o objeto de onde saem os itens que ela leva (uma **Fila**, uma doca, uma fonte).
 2. Arraste do nó laranja da empilhadeira até esse objeto. A linha tracejada aparece entre os dois, e daí em diante os itens que saem desse objeto esperam a empilhadeira para ir ao destino da ligação de fluxo (o "de onde para onde" é a seta verde do objeto até o próximo).
 3. Clique na empilhadeira: a seção **Atende** do painel mostra **Leva os itens de** (os objetos ligados) e **Opera as máquinas**; a do operador mostra as máquinas que ele opera.
 4. Para tirar, clique na linha tracejada e no ×, ou tecle `Delete`.
 
-Resumindo o nó laranja: soltando sobre uma máquina, o recurso a opera; soltando sobre um objeto que não é máquina (uma fila, uma chegada), o recurso passa a levar os itens dele (`transport`); com `Shift` ao soltar sobre uma máquina, também. Arrastar um transportador até um despachante o põe na equipe dele. Se a ligação já existe, nada muda e a barra de status avisa. Transportador, empilhadeira e AGV têm o mesmo nó do operador.
+Resumindo o nó laranja: soltando sobre uma máquina, o recurso a opera; soltando sobre um objeto que não é máquina (uma fila, uma fonte), o recurso passa a levar os itens dele (`transport`); com `Shift` ao soltar sobre uma máquina, também. Arrastar um transportador até um despachante o põe na equipe dele. Se a ligação já existe, nada muda e a barra de status avisa. Transportador, empilhadeira e AGV têm o mesmo nó do operador.
 
-A ferramenta **Equipe** (botão na barra, tecla `E`, ou `Alt` segurado com a ferramenta Ligar) continua valendo e edita as ligações arrastando de um objeto a outro:
+A ferramenta **Equipe** (botão na barra, tecla `E`, ou `Alt` segurado com a ferramenta Conectar) continua valendo e edita as ligações arrastando de um objeto a outro:
 
 - do despachante a um transportador: o transportador entra na equipe (de novo: sai);
 - de um objeto a um transportador ou despachante: esse passa a levar os itens do objeto (`transport`; de novo: limpa);

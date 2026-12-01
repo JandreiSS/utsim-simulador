@@ -180,7 +180,7 @@ fn bar_contents(
     out: &mut Vec<String>,
 ) {
     ui.spacing_mut().item_spacing.x = 4.0;
-    ui.spacing_mut().button_padding = egui::vec2(6.0, 4.0);
+    ui.spacing_mut().button_padding = egui::vec2(5.0, 4.0);
     let avail = ui.available_width();
     let mut present_now = [false; 6];
     for (k, u) in UNITS.iter().enumerate() {

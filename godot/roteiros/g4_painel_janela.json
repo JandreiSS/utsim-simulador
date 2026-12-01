@@ -11,7 +11,7 @@
 		{"clicar": {"controle": "PainelVivo_Janela"}},
 		{"esperar": 4},
 		{"conferir": {"janelas_vivo": ["inspecao"], "oculto": ["PainelVivo"]}},
-		{"conferir": {"janela_vivo_texto": {"objeto": "inspecao", "controle": "PainelVivo_Titulo", "contem": "inspecao (processo)"}}},
+		{"conferir": {"janela_vivo_texto": {"objeto": "inspecao", "controle": "PainelVivo_Titulo", "contem": "inspecao (processador)"}}},
 		{"conferir": {"janela_vivo_texto": {"objeto": "inspecao", "controle": "PainelVivo_Nota", "contem": "t = 2400"}}},
 		{"nota": "Outro painel: abre sobre a vista e também vai para uma janela; os dois continuam."},
 		{"painel_ao_vivo": "torno"},

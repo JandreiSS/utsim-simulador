@@ -37,7 +37,7 @@ Num objeto novo tudo começa desligado: o modelo só muda quando você liga um b
 
 **Quando o outro app grava o modelo.** O UTSim 3D confere o arquivo a cada minuto e sempre que a janela volta a ficar ativa. Se o UTSim Qualidade ou o Segurança gravou o modelo e você não mudou nada desde que abriu ou salvou, o UTSim 3D relê o arquivo sozinho, no mesmo modo, com a mesma câmera e a mesma seleção, e avisa na barra de status. Se você também mudou algo, ele não relê (para não perder o seu trabalho), avisa, e "Salvar" recusa gravar por cima do que o outro app gravou: use "Salvar como" para guardar a sua versão em outro arquivo, ou abra o modelo de novo para partir do que está no disco.
 
-## Source (Chegada)
+## Source (Fonte)
 
 Cria itens. É por aqui que o trabalho entra no modelo.
 
@@ -238,7 +238,7 @@ Com `batch: Batch(size: 4, max_wait: 10.0, flush: true)`:
 
 Se a fila tem `capacity` menor que `batch.size`, o lote nunca fecharia, e o `utsim check` recusa o modelo.
 
-Na interface 3D a Queue se chama **Espera**: há um só item na Biblioteca (os novos objetos se chamam `espera`, `espera_2`...), e o painel de propriedades tem o seletor **Política de acesso**:
+Na interface 3D a Queue se chama **Fila**: há um só item na Biblioteca de objetos (os novos objetos se chamam `fila`, `fila_2`...), e o painel de propriedades tem o seletor **Política de acesso**:
 
 | Política | No arquivo |
 |---|---|
@@ -290,11 +290,11 @@ As regras, as mesmas na simulação e no 3D:
 
 Uma espera real ainda não combina com `batch`, `gather` nem `waves`. Sem `waiting_area`, a fila é a de sempre, com o mesmo resultado.
 
-No painel, **Tipo de espera** é a primeira opção da Espera: Fila simples (sem lugares), Mesa, Palete, Estante ou Chão. Com um tipo escolhido aparecem **Camadas**, **Passo entre peças** e a contagem de lugares. No 3D cada peça aparece no seu lugar e o lugar fica vazio quando ela sai.
+No painel, **Tipo de espera** é a primeira opção da Fila: Fila simples (sem lugares), Mesa, Palete, Estante ou Chão. Com um tipo escolhido aparecem **Camadas**, **Passo entre peças** e a contagem de lugares. No 3D cada peça aparece no seu lugar e o lugar fica vazio quando ela sai.
 
 **Use** uma Queue entre duas etapas para absorver variações. Uma fila de capacidade pequena cria **bloqueio**: a etapa anterior para quando o buffer enche. Estados: `empty` e `releasing`. A fila é o lugar certo para medir o tempo de espera (`staytime`).
 
-## Processor (Processo)
+## Processor (Processador)
 
 Uma ou mais máquinas ou postos de trabalho em paralelo.
 
@@ -315,7 +315,7 @@ Estados: `idle`, `setup`, `processing`, `blocked` (terminou e o destino está fe
 
 **Use** para qualquer etapa em que o item gasta tempo: usinagem, atendimento no caixa, inspeção.
 
-## Combiner (Montagem)
+## Combiner (Combinador)
 
 Junta itens: um contêiner e seus componentes.
 
@@ -341,7 +341,7 @@ Os modos:
 
 **Use** para paletizar, embalar e montar. Exemplo completo: `examples/montagem_paletes.ron`.
 
-## Separator (Desmontagem)
+## Separator (Separador)
 
 O inverso do Combiner. Processa um item por vez e o separa.
 
@@ -368,7 +368,7 @@ Recebe tudo e destrói o item. Registra o `time_in_system`: o tempo desde a cria
 
 Não tem parâmetros e não tem saída. **Todo modelo precisa de pelo menos uma Sink**, pois um objeto sem saída conectada deixaria os itens presos, e o `utsim check` recusa o modelo (a Sink é a única exceção).
 
-## Conveyor (Esteira) e Rack (Porta-paletes)
+## Conveyor (Esteira) e Rack
 
 Veja o capítulo [Esteiras e porta-paletes](esteiras-e-porta-paletes.md).
 

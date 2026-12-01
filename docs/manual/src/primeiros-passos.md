@@ -50,7 +50,7 @@ Na nova interface 3D (`utsim-3d`), a barra superior é organizada em grupos, da 
 |---|---|
 | Arquivo | **Novo** (`Ctrl+N`), **Abrir…** (`Ctrl+O`, modelos `.ron` e replays `.json`), **Salvar** (`Ctrl+S`), **Salvar como…** (`Ctrl+Shift+S`) |
 | Editar | **Desfazer** (`Ctrl+Z`), **Refazer** (`Ctrl+Y`) e o menu **Organizar** (alinhar, distribuir, copiar, recortar, colar, duplicar, excluir, selecionar tudo) |
-| Modos | **Editar \| Simular** (`Tab` alterna) e, no Editar, as ferramentas **Selecionar \| Ligar \| Rede \| Corredor** (`Esc`, `L`, `N`, `C`) |
+| Modos | **Editar \| Simular** (`Tab` alterna) e, no Editar, as ferramentas **Selecionar \| Conectar \| Rede \| Corredor** (`Esc`, `L`, `N`, `C`) |
 | Vista | **Grade** (encaixe, `G`) com o passo ao lado e **Atalhos** (`F1`) |
 | Análise | **Resultados**, **PERT/CPM** (da seleção; com dois objetos, de um até o outro) e, na seta ao lado, as variantes do PERT/CPM e os **Fluxos de tokens** |
 
@@ -67,21 +67,21 @@ A **barra de status**, no pé da janela, mostra o que acabou de acontecer. Quand
 
 No painel de propriedades, um rótulo que não cabe na coluna quebra em duas linhas, e a coluna de rótulos cresce com o painel. Um rótulo nunca é cortado sem que o texto inteiro apareça ao parar o mouse sobre ele.
 
-### Ligar pelos nós (UTSim 3D)
+### Conectar pelos nós (UTSim 3D)
 
-No Editar, cada objeto com fluxo tem dois **nós** pequenos nos lados: o de **saída** (verde, à direita do objeto) e o de **entrada** (azul, à esquerda). A chegada só tem o nó de saída e a saída só o de entrada; transportadores e despachantes não têm nós, porque se ligam pela ferramenta **Equipe**. O nó sob o mouse cresce e ganha uma borda branca.
+No Editar, cada objeto com fluxo tem dois **nós** pequenos nos lados: o de **saída** (verde, à direita do objeto) e o de **entrada** (azul, à esquerda). A fonte só tem o nó de saída e a saída só o de entrada; transportadores e despachantes não têm nós, porque se ligam pela ferramenta **Equipe**. O nó sob o mouse cresce e ganha uma borda branca.
 
 | Ação | Como |
 |---|---|
-| Ligar | arraste do nó de saída de um objeto até o outro objeto ou até o nó de entrada dele. Uma seta acompanha o mouse enquanto você arrasta |
-| Ligar ao contrário | arraste do nó de entrada até o objeto de origem ou até o nó de saída dele |
-| Selecionar uma ligação | clique na seta, ou clique num nó: ele seleciona a ligação que sai (ou chega) por ali. Com várias, cada clique passa à seguinte |
-| Remover a ligação selecionada | clique no **×** vermelho no meio da seta, ou tecle `Delete` |
-| Desfazer e refazer | `Ctrl+Z` e `Ctrl+Y`, um passo por ligação |
+| Conectar | arraste do nó de saída de um objeto até o outro objeto ou até o nó de entrada dele. Uma seta acompanha o mouse enquanto você arrasta |
+| Conectar ao contrário | arraste do nó de entrada até o objeto de origem ou até o nó de saída dele |
+| Selecionar uma conexão | clique na seta, ou clique num nó: ele seleciona a conexão que sai (ou chega) por ali. Com várias, cada clique passa à seguinte |
+| Remover a conexão selecionada | clique no **×** vermelho no meio da seta, ou tecle `Delete` |
+| Desfazer e refazer | `Ctrl+Z` e `Ctrl+Y`, um passo por conexão |
 
-**Selecionar** é a ferramenta padrão: ela está ativa ao abrir um modelo, depois de colocar um objeto da Biblioteca e depois de uma ligação, e `Esc` em qualquer outra ferramenta volta a ela, sem perder a seleção. Com ela, um clique seleciona (um objeto pequeno na tela também é pego clicando perto do centro dele), arrastar um objeto move a seleção, `Shift` + clique soma à seleção, e arrastar no chão vazio desenha uma caixa que seleciona o que estiver dentro. Transportadores e despachantes têm um terceiro nó, **laranja**, que liga quem opera cada máquina; veja [Como ligar um operador a uma máquina](recursos-moveis.md#como-ligar-um-operador-a-uma-máquina-e-a-empilhadeira-ao-que-ela-transporta). Na Biblioteca, a fila se chama **Espera**, e FIFO, LIFO ou prioridade se escolhem no painel, em **Política de acesso** (veja [Objetos](objetos.md#queue-fila)).
+**Selecionar** é a ferramenta padrão: ela está ativa ao abrir um modelo, depois de colocar um objeto da Biblioteca de objetos e depois de uma conexão, e `Esc` em qualquer outra ferramenta volta a ela, sem perder a seleção. Com ela, um clique seleciona (um objeto pequeno na tela também é pego clicando perto do centro dele), arrastar um objeto move a seleção, `Shift` + clique soma à seleção, e arrastar no chão vazio desenha uma caixa que seleciona o que estiver dentro. Transportadores e despachantes têm um terceiro nó, **laranja**, que liga quem opera cada máquina; veja [Como ligar um operador a uma máquina](recursos-moveis.md#como-ligar-um-operador-a-uma-máquina-e-a-empilhadeira-ao-que-ela-transporta). Na Biblioteca de objetos há uma só **Fila**: FIFO, LIFO ou prioridade se escolhem no painel, em **Política de acesso** (veja [Objetos](objetos.md#queue-fila)).
 
-O objeto selecionado é marcado só nos quatro cantos (em vermelho, os objetos com problema), sem moldura em volta, para não cobrir os nós. Numa ligação curta, o × fica ao lado da seta. A ferramenta **Ligar** (`L`) continua valendo: arraste de um objeto ao outro, ou clique na origem e depois no destino. O arquivo `.ron` grava as ligações como sempre, na lista `connections`.
+O objeto selecionado é marcado só nos quatro cantos (em vermelho, os objetos com problema), sem moldura em volta, para não cobrir os nós. Numa conexão curta, o × fica ao lado da seta. A ferramenta **Conectar** (`L`) continua valendo: arraste de um objeto ao outro, ou clique na origem e depois no destino. O arquivo `.ron` grava as conexões como sempre, na lista `connections`.
 
 A simulação nunca é conduzida pela janela. O botão **▶ Simular** roda o motor em outra tarefa e a janela apenas lê o resultado gravado. Por isso o que você vê é exatamente o que o `utsim run` calcula.
 
@@ -104,7 +104,7 @@ No modo Editar você monta e altera o modelo.
 | Salvar com outro nome | `Ctrl+Shift+S` ou o botão **Salvar como...**: digite o caminho do arquivo (relativo à pasta do programa ou completo; sem extensão vira `.ron`). Se o arquivo já existe, o diálogo avisa que será sobrescrito |
 | Cancelar a ferramenta | `Esc` |
 
-A paleta oferece: Chegada, Fila, Processo, Montagem, Desmontagem, Saída, Esteira, Porta-paletes, Transportador e Despachante. Os nomes em inglês do arquivo são Source, Queue, Processor, Combiner, Separator, Sink, Conveyor, Rack, Transporter e Dispatcher.
+A Biblioteca de objetos oferece: Fonte, Fila, Processador, Combinador, Separador, Saída, Esteira, Rack, Transportador e Despachante. Um objeto novo recebe o nome do tipo em minúsculas (`fonte`, `fila`, `processador`, `combinador`, `separador`, `rack`...); os modelos já gravados ficam com os nomes que têm. Os nomes em inglês do arquivo são Source, Queue, Processor, Combiner, Separator, Sink, Conveyor, Rack, Transporter e Dispatcher.
 
 O painel **Propriedades** (à direita) mostra os campos do objeto selecionado, a lista de ligações e os **Problemas** do modelo. Ao trocar de objeto o painel volta ao topo, onde ficam o nome e a **Posição**: os campos **X**, **Y** e **Z** (em metros) e a **Rotação** (em graus, nos objetos fixos) aceitam números digitados e cada alteração é um passo de desfazer. As listas suspensas mostram todas as opções de uma vez; as muito longas (equipes, transportes, nós da rede) têm uma caixa de busca, e as famílias de distribuição vêm em grupos. Os campos de distribuição abrem no formulário (família e parâmetros, cada um com o seu rótulo), em todos os objetos. O botão `{ }` de um campo troca só aquele campo para o código (texto RON) e de volta, até outro objeto ser escolhido. Em **⚙ Configurações** (na ponta direita da barra de baixo), "Campos de distribuição abrem em" escolhe **Formulário** ou **Código** para todos os campos; a escolha fica gravada neste computador (`%APPDATA%\UTSim\utsim3d.json`), não no modelo. Na mesma janela, **Idioma** escolhe a língua do UTSim 3D (português, inglês, espanhol, francês ou italiano), também gravada ali; sem escolha, vale a do sistema. Por ora só a janela Configurações e os painéis ao vivo mudam de língua; o resto das telas segue em português. Em "editar como texto" (distribuições), um texto que não é válido continua na caixa, em vermelho, com o motivo logo abaixo; o modelo só muda quando o texto passa a valer, e "descartar texto" volta ao valor do modelo. Sem nenhum objeto selecionado, ele mostra as configurações da rodada (tempo de parada, aquecimento, semente e replicações).
 

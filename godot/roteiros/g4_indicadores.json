@@ -23,7 +23,7 @@
 		{"nota": "Outro modelo esquece os números."},
 		{"novo": true},
 		{"arrastar": {"de": {"controle": "Biblioteca_Processor"}, "para": {"chao": [0.0, 0.0]}}},
-		{"clicar": {"objeto": "processo"}},
+		{"clicar": {"objeto": "processador"}},
 		{"conferir": {"visivel": ["Aba_Qualidade"], "oculto": ["AbaSimNota"]}},
 		{"nota": "Abrir no UTSim Qualidade na aba Qualidade, no UTSim Segurança na aba Segurança; a Manutenção não tem app próprio."},
 		{"clicar": {"controle": "Aba_Qualidade"}},

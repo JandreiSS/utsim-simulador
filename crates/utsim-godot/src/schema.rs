@@ -283,17 +283,17 @@ pub fn section_title(id: &str) -> &str {
 /// Portuguese name of an object kind.
 pub fn kind_label(kind: &ObjectKind) -> &'static str {
     match kind {
-        ObjectKind::Source { .. } => tx("godot-objeto-chegada"),
-        ObjectKind::Queue { .. } => tx("godot-objeto-espera"),
-        ObjectKind::Processor { .. } => tx("godot-objeto-processo"),
-        ObjectKind::Combiner { .. } => tx("godot-objeto-montagem"),
-        ObjectKind::Separator { .. } => tx("godot-objeto-desmontagem"),
+        ObjectKind::Source { .. } => tx("godot-objeto-fonte"),
+        ObjectKind::Queue { .. } => tx("godot-objeto-fila"),
+        ObjectKind::Processor { .. } => tx("godot-objeto-processador"),
+        ObjectKind::Combiner { .. } => tx("godot-objeto-combinador"),
+        ObjectKind::Separator { .. } => tx("godot-objeto-separador"),
         ObjectKind::Sink => tx("godot-objeto-saida"),
         ObjectKind::Transporter { .. } => tx("godot-objeto-transportador"),
         ObjectKind::Crane { .. } => tx("godot-objeto-ponte-rolante"),
         ObjectKind::Dispatcher { .. } => tx("godot-objeto-despachante"),
         ObjectKind::Conveyor { .. } => tx("godot-objeto-esteira"),
-        ObjectKind::Rack { .. } => tx("godot-objeto-porta-paletes"),
+        ObjectKind::Rack { .. } => tx("godot-objeto-rack"),
     }
 }
 
@@ -906,7 +906,7 @@ fn size_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
             ..
         } => {
             return vec![info(fx(
-                "godot-dim-porta-paletes",
+                "godot-dim-rack",
                 &[
                     ("l", sx(metres(l))),
                     ("w", sx(metres(w))),
@@ -2193,7 +2193,7 @@ fn output_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
             FieldType::Choice,
             Value::Text(output_id(&obj.output).into()),
         )
-        .choices(OUTPUT_RULES.iter().map(|(v, l)| choice(v, l)).collect())
+        .choices(OUTPUT_RULES.iter().map(|(v, l)| choice(v, tx(l))).collect())
         .help(tx("godot-ajuda-para-qual-ligacao-vai-cada")),
     );
     match &obj.output {

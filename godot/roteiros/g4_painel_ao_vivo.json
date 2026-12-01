@@ -11,7 +11,7 @@
 		{"clicar": {"objeto_simular": "inspecao"}},
 		{"conferir": {"painel_vivo": ["inspecao"],
 			"visivel": ["PainelVivo", "PainelVivo_Titulo", "PainelVivo_Processados", "PainelVivo_Fila", "PainelVivo_Refugo", "PainelVivo_Retrabalho", "PainelVivo_Ocupado"],
-			"texto": {"controle": "PainelVivo_Titulo", "contem": "inspecao (processo)"}}},
+			"texto": {"controle": "PainelVivo_Titulo", "contem": "inspecao (processador)"}}},
 		{"conferir": {"texto": {"controle": "PainelVivo_Nota", "contem": "t = 2400"}}},
 		{"conferir": {"grafico": {"controle": "PainelVivo_Grafico", "maior_que": 1}}},
 		{"capturar": "g4_painel_ao_vivo_01"},

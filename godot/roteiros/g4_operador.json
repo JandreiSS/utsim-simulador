@@ -40,7 +40,7 @@
 			"conferir": {
 				"ferramenta": "selecionar",
 				"selecao": [
-					"processo"
+					"processador"
 				]
 			}
 		},
@@ -122,7 +122,7 @@
 					"no_atende": "operador"
 				},
 				"para": {
-					"objeto": "processo"
+					"objeto": "processador"
 				}
 			}
 		},
@@ -130,7 +130,7 @@
 			"conferir": {
 				"linha_equipe": [
 					"operadores",
-					"processo",
+					"processador",
 					"operador"
 				],
 				"ferramenta": "selecionar"
@@ -142,7 +142,7 @@
 					"no_atende": "operador"
 				},
 				"para": {
-					"objeto": "processo_2"
+					"objeto": "processador_2"
 				}
 			}
 		},
@@ -150,7 +150,7 @@
 			"conferir": {
 				"linha_equipe": [
 					"operadores",
-					"processo_2",
+					"processador_2",
 					"operador"
 				]
 			}
@@ -160,7 +160,7 @@
 		},
 		{
 			"clicar": {
-				"objeto": "processo_2"
+				"objeto": "processador_2"
 			}
 		},
 		{
@@ -180,7 +180,7 @@
 					"no_atende": "operador"
 				},
 				"para": {
-					"objeto": "processo"
+					"objeto": "processador"
 				}
 			}
 		},
@@ -188,10 +188,10 @@
 			"conferir": {
 				"linha_equipe": [
 					"operadores",
-					"processo",
+					"processador",
 					"operador"
 				],
-				"status_contem": "Já está ligado"
+				"status_contem": "Já está conectado"
 			}
 		},
 		{
@@ -204,7 +204,7 @@
 			"clicar": {
 				"linha_equipe": [
 					"operadores",
-					"processo",
+					"processador",
 					"operador"
 				]
 			}
@@ -213,10 +213,10 @@
 			"conferir": {
 				"linha_equipe_selecionada": [
 					"operadores",
-					"processo",
+					"processador",
 					"operador"
 				],
-				"status_contem": "operador opera processo"
+				"status_contem": "operador opera processador"
 			}
 		},
 		{
@@ -228,12 +228,12 @@
 			"conferir": {
 				"sem_linha_equipe": [
 					"operadores",
-					"processo",
+					"processador",
 					"operador"
 				],
 				"linha_equipe": [
 					"operadores",
-					"processo_2",
+					"processador_2",
 					"operador"
 				]
 			}
@@ -245,7 +245,7 @@
 			"conferir": {
 				"linha_equipe": [
 					"operadores",
-					"processo",
+					"processador",
 					"operador"
 				]
 			}
@@ -257,7 +257,7 @@
 			"clicar": {
 				"linha_equipe": [
 					"operadores",
-					"processo_2",
+					"processador_2",
 					"operador"
 				]
 			}
@@ -269,14 +269,14 @@
 			"conferir": {
 				"sem_linha_equipe": [
 					"operadores",
-					"processo_2",
+					"processador_2",
 					"operador"
 				],
 				"objetos": 3
 			}
 		},
 		{
-			"nota": "Empilhadeira: do nó laranja dela até a espera, ela passa a levar os itens dessa espera."
+			"nota": "Empilhadeira: do nó laranja dela até a fila, ela passa a levar os itens dessa fila."
 		},
 		{
 			"camera": {
@@ -328,7 +328,7 @@
 		{
 			"conferir": {
 				"existe": [
-					"espera",
+					"fila",
 					"empilhadeira"
 				],
 				"selecao": [
@@ -343,7 +343,7 @@
 					"no_atende": "empilhadeira"
 				},
 				"para": {
-					"objeto": "espera"
+					"objeto": "fila"
 				}
 			}
 		},
@@ -351,10 +351,10 @@
 			"conferir": {
 				"linha_equipe": [
 					"transporte",
-					"espera",
+					"fila",
 					"empilhadeira"
 				],
-				"status_contem": "empilhadeira leva os itens de espera"
+				"status_contem": "empilhadeira leva os itens de fila"
 			}
 		},
 		{
@@ -366,7 +366,7 @@
 			"conferir": {
 				"texto": {
 					"controle": "Prop_serves_carries",
-					"contem": "espera"
+					"contem": "fila"
 				}
 			}
 		},
@@ -379,7 +379,7 @@
 			"conferir": {
 				"texto": {
 					"controle": "Prop_serves_operates",
-					"contem": "processo"
+					"contem": "processador"
 				}
 			}
 		},
@@ -387,7 +387,7 @@
 			"clicar": {
 				"linha_equipe": [
 					"transporte",
-					"espera",
+					"fila",
 					"empilhadeira"
 				]
 			}
@@ -396,7 +396,7 @@
 			"conferir": {
 				"linha_equipe_selecionada": [
 					"transporte",
-					"espera",
+					"fila",
 					"empilhadeira"
 				]
 			}
@@ -410,7 +410,7 @@
 			"conferir": {
 				"sem_linha_equipe": [
 					"transporte",
-					"espera",
+					"fila",
 					"empilhadeira"
 				]
 			}
@@ -422,7 +422,7 @@
 			"conferir": {
 				"linha_equipe": [
 					"transporte",
-					"espera",
+					"fila",
 					"empilhadeira"
 				]
 			}
@@ -443,7 +443,7 @@
 		},
 		{
 			"clicar": {
-				"objeto": "processo"
+				"objeto": "processador"
 			}
 		},
 		{
@@ -461,7 +461,7 @@
 			"conferir": {
 				"ferramenta": "selecionar",
 				"selecao": [
-					"processo"
+					"processador"
 				]
 			}
 		},
@@ -487,15 +487,15 @@
 		{
 			"conferir": {
 				"selecao": [
-					"processo",
-					"processo_2"
+					"processador",
+					"processador_2"
 				]
 			}
 		},
 		{
 			"arrastar": {
 				"de": {
-					"objeto": "processo_2"
+					"objeto": "processador_2"
 				},
 				"para": {
 					"chao": [
@@ -508,7 +508,7 @@
 		{
 			"conferir": {
 				"posicao": {
-					"objeto": "processo_2",
+					"objeto": "processador_2",
 					"x": 7.0,
 					"y": -1.0
 				}
@@ -517,7 +517,7 @@
 		{
 			"conferir": {
 				"posicao": {
-					"objeto": "processo",
+					"objeto": "processador",
 					"x": 2.0,
 					"y": -1.0
 				}

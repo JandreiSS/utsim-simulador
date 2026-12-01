@@ -60,11 +60,16 @@ fn effects(list: Vec<Effect>) -> VarArray {
     for e in list {
         let mut d = VarDictionary::new();
         match e {
-            Effect::Connect { from, to, ok } | Effect::Disconnect { from, to, ok } => {
-                let op = if ok.starts_with("Ligado") {
+            e @ (Effect::Connect { .. } | Effect::Disconnect { .. }) => {
+                // By the effect itself, never by its text (which changes with the language).
+                let op = if matches!(e, Effect::Connect { .. }) {
                     "ligar"
                 } else {
                     "desligar"
+                };
+                let (Effect::Connect { from, to, ok } | Effect::Disconnect { from, to, ok }) = e
+                else {
+                    unreachable!()
                 };
                 d.set("op", &GString::from(op));
                 d.set("from", &GString::from(from.as_str()));
