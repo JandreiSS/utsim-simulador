@@ -1951,3 +1951,25 @@ godot-gd-ambiental-cartao_fluxo = { $p1 }: { $p2 }
 godot-gd-ambiental-cartao_co2 = CO₂ equivalente: { $p1 } kg
 godot-gd-ambiental-cartao_falta = Falta factor: { $p1 }
 godot-gd-ambiental-cartao_fechar = Haga clic fuera de la pieza para cerrar.
+
+## Espelho do gêmeo digital na vista 3D
+godot-espelho-fase-operando = en marcha
+godot-espelho-fase-setup = preparación
+godot-espelho-fase-parada = parada
+godot-espelho-fase-falha = falla
+godot-espelho-sem_leitura = sin lectura
+godot-ui-bar-gemeo_ao_vivo = Gemelo en vivo (espejo)…
+godot-ui-bar-gemeo_parar = Detener el espejo del gemelo
+godot-gd-espelho-ao_vivo = EN VIVO · { $p1 }
+godot-gd-espelho-reproducao = EN VIVO (GRABACIÓN) · { $p1 }
+godot-gd-espelho-velho = SIN LECTURAS NUEVAS DESDE HACE { $p1 } s · { $p2 }
+godot-gd-espelho-sem_gemeo = SIN CONEXIÓN CON EL GEMELO DESDE HACE { $p1 } s
+godot-gd-espelho-sem_gemeo_erro = SIN CONEXIÓN CON EL GEMELO
+godot-gd-espelho-conexao_caida = SIN CONEXIÓN: { $p1 }
+godot-gd-espelho-encerrado = SESIÓN TERMINADA · { $p1 }
+godot-gd-espelho-aguardando = ESPERANDO AL GEMELO…
+godot-gd-espelho-ligado = Espejo del gemelo activado ({ $p1 }): la vista muestra la fábrica real.
+godot-gd-espelho-desligado = Espejo del gemelo desactivado: la vista vuelve a la simulación.
+godot-gd-espelho-escolher = Archivo del espejo del gemelo (utsim gemeo … --espelho archivo.json)
+godot-gd-espelho-fonte_invalida = Espejo del gemelo: { $p1 }
+godot-gd-espelho-saiu = Espejo del gemelo desactivado para reproducir la simulación.

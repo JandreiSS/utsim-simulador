@@ -807,7 +807,7 @@ func _combo(text: String) -> void:
 func _accept_dialog(path: String, k: int) -> void:
 	await _frames(3)
 	var dialog: FileDialog = null
-	for name in ["Dialogo_Salvar", "Dialogo_Abrir", "Dialogo_Replay", "Dialogo_Dados", "Dialogo_Relatorio"]:
+	for name in ["Dialogo_Salvar", "Dialogo_Abrir", "Dialogo_Replay", "Dialogo_Dados", "Dialogo_Relatorio", "Dialogo_Espelho"]:
 		var d := get_tree().root.find_child(name, true, false) as FileDialog
 		if d != null and d.visible:
 			dialog = d
@@ -1010,6 +1010,34 @@ func _check(c: Dictionary, k: int) -> void:
 				report.call("status contém %s" % want, status.contains(want), status)
 			"reproduzindo":
 				report.call("reproduzindo", _main.playing == bool(want), str(_main.playing))
+			"espelho":
+				# {"situacao", "selo_contem", "rotulo": {"objeto", "contem"}, "cor": {"objeto",
+				# "fase"}, "itens": {"objeto", "quantos"}}: the digital twin's mirror in the view.
+				var on: bool = _main.espelho != null and _main.cena.espelho != null
+				report.call("espelho ligado", on == want.get("ligado", true), str(on))
+				if on:
+					var l: Dictionary = _main.espelho.leitura()
+					if want.has("situacao"):
+						report.call("situação do espelho", l["situacao"] == want["situacao"], str(l["situacao"]))
+					if want.has("selo_contem"):
+						report.call("selo contém %s" % want["selo_contem"], _main.selo_texto.contains(want["selo_contem"]) and _main._selo.visible, _main.selo_texto)
+					var cena: CenaUtsim = _main.cena
+					if want.has("rotulo"):
+						var i: int = cena.block_index(String(want["rotulo"]["objeto"]))
+						var txt: String = str(cena._last_label[i]) if i >= 0 else ""
+						report.call("rótulo de %s" % want["rotulo"]["objeto"], txt.contains(want["rotulo"]["contem"]), txt)
+					if want.has("cor"):
+						var i: int = cena.block_index(String(want["cor"]["objeto"]))
+						var o: Dictionary = l["objetos"].get(String(want["cor"]["objeto"]), {})
+						var cor_bloco = cena._last_color[i] if i >= 0 else null
+						report.call("cor de %s" % want["cor"]["objeto"], o.get("fase", "") == want["cor"]["fase"] and cor_bloco is Color and (cor_bloco as Color).is_equal_approx(o["cor"]), "%s %s" % [o, cor_bloco])
+					if want.has("itens"):
+						var i: int = cena.block_index(String(want["itens"]["objeto"]))
+						var n := 0
+						for id in cena.items:
+							if id >= (1 << 40) and ((id - (1 << 40)) >> 16) == i:
+								n += 1
+						report.call("itens em %s" % want["itens"]["objeto"], n == int(want["itens"]["quantos"]), str(n))
 			"tempo_maior_que":
 				report.call("tempo > %s" % want, _main.t > float(want), str(_main.t))
 			"tempo_no_maximo":

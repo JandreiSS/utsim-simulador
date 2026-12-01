@@ -45,6 +45,8 @@ pub struct BarState {
     pub title_tip: String,
     /// The kinds of team and request lines hidden (`equipe`, `transporte`...).
     pub links_hidden: Vec<String>,
+    /// The view shows the real plant (the mirror of the digital twin).
+    pub espelho: bool,
 }
 
 /// The team and request lines the "Conexões na vista 3D" menu shows or hides: kind and
@@ -72,6 +74,7 @@ impl Default for BarState {
             title: String::new(),
             title_tip: String::new(),
             links_hidden: Vec::new(),
+            espelho: false,
         }
     }
 }
@@ -485,6 +488,16 @@ fn menu_simulacao(
         sim,
     ) {
         out.push("rodar_de_novo".into());
+    }
+    ui.separator();
+    // The digital twin: the real plant in the view (its mirror file), or back.
+    let text = if s.espelho {
+        tx("godot-ui-bar-gemeo_parar")
+    } else {
+        tx("godot-ui-bar-gemeo_ao_vivo")
+    };
+    if item(ui, reg, "Simulacao_gemeo", text, "", true) {
+        out.push("gemeo".into());
     }
 }
 

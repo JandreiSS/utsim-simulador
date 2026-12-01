@@ -943,109 +943,34 @@ impl UtsimPlayback {
     /// item_position, item_yaw, item_scale, item_color, item_carrier, item_stack`.
     #[func]
     fn frame(&self, t: f64) -> VarDictionary {
-        let mut d = VarDictionary::new();
-        let Some(c) = &self.core else {
-            return d;
+        match &self.core {
+            Some(c) => frame_dict(&c.frame(t)),
+            None => VarDictionary::new(),
+        }
+    }
+
+    /// The frame of the real plant, from the mirror of the digital twin (`UtsimEspelho`):
+    /// the same arrays as `frame`, with the layout at 0, each block coloured by its real
+    /// phase and labelled with it, its content as items and its element's clip for the
+    /// real state (looping by `relogio`, seconds), and `lido` (1 for the blocks with a
+    /// real phase). Empty while the mirror has no message.
+    #[func]
+    fn frame_real(
+        &self,
+        espelho: Gd<crate::espelho_class::UtsimEspelho>,
+        relogio: f64,
+    ) -> VarDictionary {
+        let (Some(c), Some(m)) = (&self.core, espelho.bind().mensagem()) else {
+            return VarDictionary::new();
         };
-        let f = c.frame(t);
-        put(&mut d, "time", f.time);
-        put(&mut d, "position", vectors(&f.position));
-        put(&mut d, "yaw", PackedFloat32Array::from(f.yaw.as_slice()));
-        put(&mut d, "lift", PackedFloat32Array::from(f.lift.as_slice()));
-        put(
-            &mut d,
-            "motion",
-            PackedInt32Array::from(f.motion.as_slice()),
-        );
-        put(
-            &mut d,
-            "param",
-            PackedFloat32Array::from(f.param.as_slice()),
-        );
-        put(&mut d, "color", colors(&f.color));
-        put(
-            &mut d,
-            "rolled",
-            PackedFloat32Array::from(f.rolled.as_slice()),
-        );
-        put(&mut d, "clip", PackedInt32Array::from(f.clip.as_slice()));
-        let radio: Vec<i32> = f.radio.iter().map(|&r| i32::from(r)).collect();
-        put(&mut d, "radio", PackedInt32Array::from(radio.as_slice()));
-        put(
-            &mut d,
-            "clip_time",
-            PackedFloat32Array::from(f.clip_time.as_slice()),
-        );
-        put(&mut d, "label", strings(&f.label));
-        put(
-            &mut d,
-            "anim_clip",
-            PackedInt32Array::from(f.anim_clip.as_slice()),
-        );
-        put(
-            &mut d,
-            "anim_fase",
-            PackedFloat32Array::from(f.anim_fase.as_slice()),
-        );
-        put(
-            &mut d,
-            "anim_extra",
-            PackedFloat32Array::from(f.anim_extra.as_slice()),
-        );
-        put(&mut d, "ponte", vectors(&f.ponte));
-        put(
-            &mut d,
-            "ponte_carga",
-            PackedFloat32Array::from(f.ponte_carga.as_slice()),
-        );
-        put(
-            &mut d,
-            "item_ancora_bloco",
-            PackedInt32Array::from(f.item_ancora_bloco.as_slice()),
-        );
-        put(
-            &mut d,
-            "item_ancora_ponto",
-            PackedInt32Array::from(f.item_ancora_ponto.as_slice()),
-        );
-        put(
-            &mut d,
-            "item_id",
-            PackedInt64Array::from(f.item_id.as_slice()),
-        );
-        put(&mut d, "item_position", vectors(&f.item_position));
-        put(
-            &mut d,
-            "item_yaw",
-            PackedFloat32Array::from(f.item_yaw.as_slice()),
-        );
-        put(
-            &mut d,
-            "item_scale",
-            PackedFloat32Array::from(f.item_scale.as_slice()),
-        );
-        put(&mut d, "item_color", colors(&f.item_color));
-        put(
-            &mut d,
-            "item_modelo",
-            PackedInt32Array::from(f.item_modelo.as_slice()),
-        );
-        put(
-            &mut d,
-            "item_carrier",
-            PackedInt32Array::from(f.item_carrier.as_slice()),
-        );
-        put(
-            &mut d,
-            "item_stack",
-            PackedInt32Array::from(f.item_stack.as_slice()),
-        );
-        put(&mut d, "task_target", vectors(&f.task_target));
-        put(
-            &mut d,
-            "flash",
-            PackedFloat32Array::from(f.flash.as_slice()),
-        );
+        let mut d = frame_dict(&c.frame_real(&m, relogio));
+        // The blocks with a real phase (the marks on the floor).
+        let lido: Vec<i32> = c
+            .blocks
+            .iter()
+            .map(|b| i32::from(m.objetos.get(&b.name).is_some_and(|o| o.fase.is_some())))
+            .collect();
+        put(&mut d, "lido", PackedInt32Array::from(lido.as_slice()));
         d
     }
 
@@ -1110,4 +1035,108 @@ fn vectors(list: &[[f32; 3]]) -> PackedVector3Array {
 fn colors(list: &[[f32; 3]]) -> PackedColorArray {
     let v: Vec<Color> = list.iter().map(|c| rgb(*c)).collect();
     PackedColorArray::from(v.as_slice())
+}
+
+/// The arrays of a frame for GDScript (`UtsimPlayback.frame`).
+fn frame_dict(f: &playback::FrameData) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    put(&mut d, "time", f.time);
+    put(&mut d, "position", vectors(&f.position));
+    put(&mut d, "yaw", PackedFloat32Array::from(f.yaw.as_slice()));
+    put(&mut d, "lift", PackedFloat32Array::from(f.lift.as_slice()));
+    put(
+        &mut d,
+        "motion",
+        PackedInt32Array::from(f.motion.as_slice()),
+    );
+    put(
+        &mut d,
+        "param",
+        PackedFloat32Array::from(f.param.as_slice()),
+    );
+    put(&mut d, "color", colors(&f.color));
+    put(
+        &mut d,
+        "rolled",
+        PackedFloat32Array::from(f.rolled.as_slice()),
+    );
+    put(&mut d, "clip", PackedInt32Array::from(f.clip.as_slice()));
+    let radio: Vec<i32> = f.radio.iter().map(|&r| i32::from(r)).collect();
+    put(&mut d, "radio", PackedInt32Array::from(radio.as_slice()));
+    put(
+        &mut d,
+        "clip_time",
+        PackedFloat32Array::from(f.clip_time.as_slice()),
+    );
+    put(&mut d, "label", strings(&f.label));
+    put(
+        &mut d,
+        "anim_clip",
+        PackedInt32Array::from(f.anim_clip.as_slice()),
+    );
+    put(
+        &mut d,
+        "anim_fase",
+        PackedFloat32Array::from(f.anim_fase.as_slice()),
+    );
+    put(
+        &mut d,
+        "anim_extra",
+        PackedFloat32Array::from(f.anim_extra.as_slice()),
+    );
+    put(&mut d, "ponte", vectors(&f.ponte));
+    put(
+        &mut d,
+        "ponte_carga",
+        PackedFloat32Array::from(f.ponte_carga.as_slice()),
+    );
+    put(
+        &mut d,
+        "item_ancora_bloco",
+        PackedInt32Array::from(f.item_ancora_bloco.as_slice()),
+    );
+    put(
+        &mut d,
+        "item_ancora_ponto",
+        PackedInt32Array::from(f.item_ancora_ponto.as_slice()),
+    );
+    put(
+        &mut d,
+        "item_id",
+        PackedInt64Array::from(f.item_id.as_slice()),
+    );
+    put(&mut d, "item_position", vectors(&f.item_position));
+    put(
+        &mut d,
+        "item_yaw",
+        PackedFloat32Array::from(f.item_yaw.as_slice()),
+    );
+    put(
+        &mut d,
+        "item_scale",
+        PackedFloat32Array::from(f.item_scale.as_slice()),
+    );
+    put(&mut d, "item_color", colors(&f.item_color));
+    put(
+        &mut d,
+        "item_modelo",
+        PackedInt32Array::from(f.item_modelo.as_slice()),
+    );
+    put(
+        &mut d,
+        "item_carrier",
+        PackedInt32Array::from(f.item_carrier.as_slice()),
+    );
+    put(
+        &mut d,
+        "item_stack",
+        PackedInt32Array::from(f.item_stack.as_slice()),
+    );
+    put(&mut d, "task_target", vectors(&f.task_target));
+    put(
+        &mut d,
+        "flash",
+        PackedFloat32Array::from(f.flash.as_slice()),
+    );
+    d
 }

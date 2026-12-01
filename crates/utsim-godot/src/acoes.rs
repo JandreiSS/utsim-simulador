@@ -77,6 +77,8 @@ pub enum Passo {
     // Simular.
     Replicacoes(i64),
     SimularDeNovo,
+    /// The digital twin's mirror in the view: on (choosing its file) or off.
+    Gemeo,
     Bloco(i64),
     Camera(String),
     GravarReplay,
@@ -265,6 +267,7 @@ impl Passo {
                 "replicacoes"
             }
             SimularDeNovo => "simular_de_novo",
+            Gemeo => "gemeo",
             Bloco(n) => {
                 a.n = *n;
                 "bloco"
@@ -515,6 +518,7 @@ pub fn rotear(what: &str, st: &Estado) -> Vec<Passo> {
             None => return Vec::new(),
         },
         "rodar_de_novo" => SimularDeNovo,
+        "gemeo" => Gemeo,
         "bloco" => match int(arg) {
             Some(k) if k >= 0 => Bloco(k),
             _ => return Vec::new(),
@@ -767,6 +771,8 @@ mod tests {
             vec![Dialogo { descartar: true }]
         );
         assert_eq!(rotear("cancelar", &s), vec![CancelarTrabalho]);
+        assert_eq!(rotear("gemeo", &s), vec![Gemeo]);
+        assert_eq!(Gemeo.campos().0, "gemeo");
         assert!(rotear("nada", &s).is_empty());
     }
 

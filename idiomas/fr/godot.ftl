@@ -1954,3 +1954,25 @@ godot-gd-ambiental-cartao_fluxo = { $p1 } : { $p2 }
 godot-gd-ambiental-cartao_co2 = CO₂ équivalent : { $p1 } kg
 godot-gd-ambiental-cartao_falta = Facteur manquant : { $p1 }
 godot-gd-ambiental-cartao_fechar = Cliquez hors de la pièce pour fermer.
+
+## Espelho do gêmeo digital na vista 3D
+godot-espelho-fase-operando = en marche
+godot-espelho-fase-setup = réglage
+godot-espelho-fase-parada = arrêtée
+godot-espelho-fase-falha = panne
+godot-espelho-sem_leitura = sans lecture
+godot-ui-bar-gemeo_ao_vivo = Jumeau en direct (miroir)…
+godot-ui-bar-gemeo_parar = Arrêter le miroir du jumeau
+godot-gd-espelho-ao_vivo = EN DIRECT · { $p1 }
+godot-gd-espelho-reproducao = EN DIRECT (ENREGISTREMENT) · { $p1 }
+godot-gd-espelho-velho = AUCUNE NOUVELLE LECTURE DEPUIS { $p1 } s · { $p2 }
+godot-gd-espelho-sem_gemeo = PAS DE CONNEXION AU JUMEAU DEPUIS { $p1 } s
+godot-gd-espelho-sem_gemeo_erro = PAS DE CONNEXION AU JUMEAU
+godot-gd-espelho-conexao_caida = PAS DE CONNEXION : { $p1 }
+godot-gd-espelho-encerrado = SESSION TERMINÉE · { $p1 }
+godot-gd-espelho-aguardando = EN ATTENTE DU JUMEAU…
+godot-gd-espelho-ligado = Miroir du jumeau activé ({ $p1 }) : la vue montre l'usine réelle.
+godot-gd-espelho-desligado = Miroir du jumeau désactivé : la vue revient à la simulation.
+godot-gd-espelho-escolher = Fichier du miroir du jumeau (utsim gemeo … --espelho fichier.json)
+godot-gd-espelho-fonte_invalida = Miroir du jumeau : { $p1 }
+godot-gd-espelho-saiu = Miroir du jumeau désactivé pour lire la simulation.

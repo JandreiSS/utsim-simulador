@@ -26,6 +26,9 @@ use utsim_look::driver::{self, DriverClip, DriverMount};
 use crate::looks::{self, Carry, Clip, Context, Look, Source};
 use crate::modelos3d::{self, Animado, Catalogo, Pedido};
 
+mod real;
+pub use real::fase_texto;
+
 /// Clips of the bridge's list: the person clips, then the driver's.
 pub const CLIPS: usize = Clip::ALL.len() + DriverClip::ALL.len();
 

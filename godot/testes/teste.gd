@@ -171,7 +171,6 @@ func _check_espelho() -> void:
 		if int(l.get("lidas", 0)) > 0:
 			break
 		OS.delay_msec(30)
-	e.fechar()
 	var objetos: Dictionary = l.get("objetos", {})
 	if l.get("situacao", "") != "encerrado" or not objetos.has("maquina") or not objetos.has("fila"):
 		_fail("espelho do exemplo (%s): %s" % [arquivo, l])
@@ -180,5 +179,26 @@ func _check_espelho() -> void:
 	if m["fase"] != "operando" or not (m["cor"] is Color) or float(m["saidas"]) <= 0.0:
 		_fail("espelho do exemplo, máquina: %s" % m)
 		return
-	print("espelho do gêmeo: %s, máquina %s, fila com %d" % [
-		l["situacao"], m["fase"], int(objetos["fila"]["conteudo"])])
+	# The real frame of the example line: the machine in the colour of its phase, the
+	# queue's five items on it.
+	var linha: Object = ClassDB.instantiate(&"UtsimModel")
+	var r: Dictionary = linha.load(arquivo.get_base_dir().path_join("linha.ron"))
+	var pb: Object = linha.playback(0, false) if r["ok"] else null
+	if pb == null:
+		_fail("espelho: a reprodução de linha.ron não abriu: %s" % r)
+		return
+	var f: Dictionary = pb.frame_real(e, 0.0)
+	e.fechar()
+	var labels: PackedStringArray = f.get("label", PackedStringArray())
+	var k := -1
+	for i in labels.size():
+		if labels[i].begins_with("maquina"):
+			k = i
+	if k < 0 or not (f["color"][k] as Color).is_equal_approx(m["cor"]):
+		_fail("espelho: quadro real da máquina: %s" % [labels])
+		return
+	if (f["item_id"] as PackedInt64Array).size() != 6:
+		_fail("espelho: quadro real com %d peças (esperava 5 na fila e 1 na máquina)" % (f["item_id"] as PackedInt64Array).size())
+		return
+	print("espelho do gêmeo: %s, máquina %s, fila com %d; quadro real: %s" % [
+		l["situacao"], m["fase"], int(objetos["fila"]["conteudo"]), labels[k]])

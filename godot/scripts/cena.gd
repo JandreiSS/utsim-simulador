@@ -77,6 +77,12 @@ var labels_visible := true
 var camada: CamadaSeguranca
 ## A camada Ambiental (camada_ambiental.gd), quando o modelo tem bloco ambiental.
 var camada_ambiental: CamadaAmbiental
+## The mirror of the digital twin (`UtsimEspelho`): while set, `apply` draws the real
+## plant (`UtsimPlayback.frame_real`) instead of the playback at `t`, which is then only
+## the clock of the looping clips; the layers and routes stay at 0.
+var espelho: Object = null
+## Per block with a real phase, the mark on the floor in its colour.
+var _pads := {}
 ## Names of the vehicles whose driver is hidden ("Mostrar motorista" off). A preference of
 ## the viewer, kept across rebuilds; the model file does not store it.
 var drivers_off := {}
@@ -137,6 +143,7 @@ func clear(keep_templates := false) -> void:
 	_anchored.clear()
 	_last_color.clear()
 	_last_label.clear()
+	_pads.clear()
 	fluid_nodes.clear()
 	fluid_pipes.clear()
 	_fluid_materials.clear()
@@ -1074,8 +1081,13 @@ func apply(t: float, dt: float, snap := false) -> void:
 	if playback == null:
 		return
 	var t0 := Time.get_ticks_usec()
+	var real := espelho != null
+	var f: Dictionary = playback.frame_real(espelho, t) if real else {}
+	if f.is_empty():
+		f = playback.frame(0.0 if real else t)
+	if real:
+		t = 0.0
 	_scroll_routes(t)
-	var f: Dictionary = playback.frame(t)
 	var t1 := Time.get_ticks_usec()
 	var pos: PackedVector3Array = f["position"]
 	var yaw: PackedFloat32Array = f["yaw"]
@@ -1142,6 +1154,8 @@ func apply(t: float, dt: float, snap := false) -> void:
 			set_label_text(rig["label"], label[i])
 	_apply_radios(f)
 	_apply_items(f)
+	if real or not _pads.is_empty():
+		_apply_pads(f)
 	if camada != null:
 		camada.aplicar(t)
 	if camada_ambiental != null:
@@ -1204,6 +1218,38 @@ func _apply_items(f: Dictionary) -> void:
 			n.visible = false
 			items.erase(id)
 			n.queue_free()
+
+
+## The mirror of the digital twin: a mark on the floor under each block with a real phase
+## (`lido` of the real frame), in its colour, so a failure or a setup
+## shows from afar; hidden again when the mirror is off.
+func _apply_pads(f: Dictionary) -> void:
+	var lido: PackedInt32Array = f.get("lido", PackedInt32Array())
+	var color: PackedColorArray = f["color"]
+	for i in rigs.size():
+		var on := espelho != null and i < lido.size() and lido[i] == 1
+		var pad: MeshInstance3D = _pads.get(i)
+		if not on:
+			if pad != null:
+				pad.visible = false
+			continue
+		if pad == null:
+			var size: Vector3 = blocks[i]["size"]
+			var plane := PlaneMesh.new()
+			plane.size = Vector2(maxf(size.x, 0.6) + 0.5, maxf(size.z, 0.6) + 0.5)
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pad = MeshInstance3D.new()
+			pad.name = "Espelho_Fase"
+			pad.mesh = plane
+			pad.material_override = m
+			pad.position = Vector3(0, 0.02, 0)
+			pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(rigs[i]["root"] as Node3D).add_child(pad)
+			_pads[i] = pad
+		pad.visible = true
+		(pad.material_override as StandardMaterial3D).albedo_color = Color(color[i], 0.42)
 
 
 ## The radio control between the hands of whoever runs a crane by radio (`radio` of the

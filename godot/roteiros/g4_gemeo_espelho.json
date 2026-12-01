@@ -1,0 +1,29 @@
+{
+	"saida": "../capturas",
+	"passos": [
+		{"nota": "Gêmeo digital: Simulação › Gêmeo ao vivo lê o espelho que o gêmeo escreve e a vista mostra a fábrica real, com o selo da situação. O arquivo do exemplo é o estado no fim da gravação de examples/gemeo/gravacoes."},
+		{"abrir": "../../examples/gemeo/linha.ron"},
+		{"clicar": {"controle": "Menu_Simulacao"}},
+		{"conferir": {"visivel": ["Simulacao_gemeo"]}},
+		{"clicar": {"controle": "Simulacao_gemeo"}},
+		{"dialogo": "../../examples/gemeo/espelho-exemplo.json"},
+		{"esperar_trabalho": 300},
+		{"esperar_s": 1.0},
+		{"conferir": {"modo": "simular", "reproduzindo": false, "espelho": {"situacao": "encerrado", "selo_contem": "SESSÃO ENCERRADA", "cor": {"objeto": "maquina", "fase": "operando"}, "rotulo": {"objeto": "maquina", "contem": "operando"}, "itens": {"objeto": "fila", "quantos": 5}}}},
+		{"conferir": {"espelho": {"rotulo": {"objeto": "fila", "contem": "(5)"}, "itens": {"objeto": "maquina", "quantos": 1}}}},
+		{"capturar": "g4_gemeo_espelho_01_real"},
+		{"nota": "O mesmo item do menu desliga o espelho: a vista volta à reprodução da simulação."},
+		{"clicar": {"controle": "Menu_Simulacao"}},
+		{"clicar": {"controle": "Simulacao_gemeo"}},
+		{"conferir": {"modo": "simular", "espelho": {"ligado": false}, "status_contem": "Espelho do gêmeo desligado"}},
+		{"nota": "Ligado de novo, Executar (F5) toca a simulação e desliga o espelho."},
+		{"clicar": {"controle": "Menu_Simulacao"}},
+		{"clicar": {"controle": "Simulacao_gemeo"}},
+		{"dialogo": "../../examples/gemeo/espelho-exemplo.json"},
+		{"esperar_s": 0.5},
+		{"conferir": {"espelho": {"situacao": "encerrado"}}},
+		{"tecla": "f5"},
+		{"esperar_s": 0.5},
+		{"conferir": {"reproduzindo": true, "espelho": {"ligado": false}}}
+	]
+}

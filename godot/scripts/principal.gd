@@ -144,6 +144,17 @@ var _data_target := "painel"
 var _report_target := "modelo"
 ## The last report of the real data written: `{index, files, failed}`.
 var last_report := {}
+## The mirror of the digital twin (Simulação › Gêmeo ao vivo, `UtsimEspelho`): the view
+## shows the real plant from the file `utsim gemeo … --espelho arquivo.json` writes, with
+## the badge on top saying whether it is live (`_selo`); null when off.
+var espelho: Object = null
+var _espelho_relogio := 0.0
+var _espelho_dialog: FileDialog
+var _selo: PanelContainer
+var _selo_label: Label
+var _selo_estilo: StyleBoxFlat
+## The badge's text, as shown (for the scripts that check the interface).
+var selo_texto := ""
 ## A recorded replay (`.json`) is being played instead of the document.
 var playing_replay := false
 ## A scripted run (`roteiro.gd`) drives the window: no system dialogs, no browser.
@@ -286,19 +297,27 @@ func _build_ui() -> void:
 	_replay_dialog.title = "Gravar replay"
 	_replay_dialog.file_selected.connect(func(p): save_replay(p))
 	_ui.add_child(_replay_dialog)
+	_espelho_dialog = FileDialog.new()
+	_espelho_dialog.name = "Dialogo_Espelho"
+	_espelho_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_espelho_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_espelho_dialog.filters = PackedStringArray(["*.json ; Espelho do gêmeo"])
+	_espelho_dialog.file_selected.connect(func(p): espelho_ligar(p))
+	_ui.add_child(_espelho_dialog)
 	# The file dialogs are the system's own on a screen; a scripted run (`roteiro.gd`)
 	# answers them itself, so it keeps the Godot ones.
 	scripted = Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--utsim-roteiro="))
 	_maximize_window()
 	_open_from_args.call_deferred()
 	if DisplayServer.get_name() != "headless" and not scripted:
-		for d in [_open_dialog, _save_dialog, _data_dialog, _report_dialog, _replay_dialog]:
+		for d in [_open_dialog, _save_dialog, _data_dialog, _report_dialog, _replay_dialog, _espelho_dialog]:
 			d.use_native_dialog = true
 	if ClassDB.class_exists(&"UtsimUi"):
 		ui = ClassDB.instantiate(&"UtsimUi")
 		ui.name = "InterfaceRust"
 		ui.action.connect(bar_action)
 		_ui.add_child(ui)
+		_novo_selo()
 	else:
 		# Without the bridge there is no interface: one line says why.
 		_status_fallback = Label.new()
@@ -465,6 +484,7 @@ func _sync_bar() -> void:
 		"title": "%s%s" % [doc.name(), dirty],
 		"title_tip": "%s%s\n%s" % [doc.name(), dirty, file],
 		"links_hidden": PackedStringArray(links_hidden),
+		"espelho": espelho != null,
 	})
 
 
@@ -628,6 +648,8 @@ func _run_step(p: Dictionary) -> bool:
 			_sync_sim()
 		"simular_de_novo":
 			simulate(_run_reps)
+		"gemeo":
+			gemeo_action()
 		"bloco":
 			var k := int(p["n"])
 			if k < cena.blocks.size():
@@ -1323,6 +1345,7 @@ func set_mode(which: String) -> bool:
 	set_playing(false)
 	stop_walk()
 	_autoplay = false
+	espelho_parar("")
 	mode = "editar"
 	playing_replay = false
 	if ui != null:
@@ -1431,7 +1454,9 @@ func _show_playback() -> void:
 		follow_name = ui.camera_pick(follow_name, cena.blocks)
 	_sync_sim()
 	seek(0.0, true)
-	if _autoplay:
+	if espelho != null:
+		_espelho_entrar()
+	elif _autoplay:
 		_autoplay = false
 		set_playing(true)
 
@@ -1578,7 +1603,16 @@ func _process(dt: float) -> void:
 	_poll_job()
 	if playback != null and playback.carregando():
 		_poll_loading()
-	if ui != null and ui.clock_tick(dt):
+	if espelho != null and cena.espelho != null:
+		_espelho_relogio += dt
+		if ui != null and ui.clock_tick(dt):
+			# The clock played: the simulation takes the view back.
+			espelho_parar("godot-gd-espelho-saiu")
+		else:
+			cena.apply(_espelho_relogio, dt)
+			if _frames % 6 == 0:
+				_atualizar_selo()
+	elif ui != null and ui.clock_tick(dt):
 		cena.apply(t, dt)
 		ui.flows_time(t)
 	_frames += 1
@@ -2302,3 +2336,143 @@ func _show_zones() -> void:
 func _show_network() -> void:
 	var rede: EditorRede = editor.rede
 	_tool_panel("rede", {"node": rede.selected_node, "edge": rede.selected_edge, "two_way": rede.two_way})
+
+
+# ---------------------------------------------------------------------------
+# The mirror of the digital twin
+# ---------------------------------------------------------------------------
+
+## Simulação › Gêmeo ao vivo: turns the mirror on (the file `<modelo>.espelho.json` next to
+## the model, else the one the user picks) or off.
+func gemeo_action() -> void:
+	if espelho != null:
+		espelho_parar()
+		return
+	var padrao := model_path.get_basename() + ".espelho.json" if model_path != "" else ""
+	if padrao != "" and FileAccess.file_exists(padrao):
+		espelho_ligar(padrao)
+		return
+	_espelho_dialog.title = T("godot-gd-espelho-escolher")
+	if model_path != "":
+		_espelho_dialog.current_dir = model_path.get_base_dir()
+	_espelho_dialog.popup_centered_ratio(0.7)
+
+
+## Reads the mirror at `fonte` (a file, or `http://127.0.0.1:PORTA` of the twin's panel)
+## and shows the real plant: at once in Simular, else after a run builds the scene.
+func espelho_ligar(fonte: String) -> bool:
+	if not ClassDB.class_exists(&"UtsimEspelho"):
+		return false
+	var e: Object = ClassDB.instantiate(&"UtsimEspelho")
+	if not e.abrir(fonte):
+		set_status(T("godot-gd-espelho-fonte_invalida", [e.last_error()]))
+		return false
+	if espelho != null:
+		espelho.fechar()
+	espelho = e
+	_espelho_relogio = 0.0
+	_sync_bar()
+	set_status(T("godot-gd-espelho-ligado", [fonte.get_file() if not fonte.begins_with("http") else fonte]))
+	if mode == "simular" and playback != null:
+		_espelho_entrar()
+	else:
+		# The layout comes with the playback: the run builds it, then `_show_playback`
+		# enters the mirror.
+		simulate(_run_reps)
+	return true
+
+
+func _espelho_entrar() -> void:
+	set_playing(false)
+	_autoplay = false
+	cena.espelho = espelho
+	cena.apply(_espelho_relogio, 0.0, true)
+	if _selo != null:
+		_selo.visible = true
+	_atualizar_selo()
+
+
+## Back to the simulation (`motivo`: the status line, empty for none).
+func espelho_parar(motivo := "godot-gd-espelho-desligado") -> void:
+	if espelho == null:
+		return
+	espelho.fechar()
+	espelho = null
+	cena.espelho = null
+	if _selo != null:
+		_selo.visible = false
+	selo_texto = ""
+	if mode == "simular" and playback != null:
+		_apply_clock(true)
+	if motivo != "":
+		set_status(T(motivo))
+	_sync_bar()
+
+
+func _novo_selo() -> void:
+	_selo = PanelContainer.new()
+	_selo.name = "Selo_Espelho"
+	_selo.visible = false
+	_selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selo_estilo = StyleBoxFlat.new()
+	_selo_estilo.bg_color = Color(0.09, 0.10, 0.12, 0.9)
+	_selo_estilo.set_corner_radius_all(6)
+	_selo_estilo.border_width_left = 6
+	_selo_estilo.content_margin_left = 14
+	_selo_estilo.content_margin_right = 14
+	_selo_estilo.content_margin_top = 6
+	_selo_estilo.content_margin_bottom = 6
+	_selo.add_theme_stylebox_override("panel", _selo_estilo)
+	_selo_label = Label.new()
+	_selo_label.name = "Selo_Espelho_Texto"
+	_selo_label.add_theme_font_size_override("font_size", 17)
+	_selo.add_child(_selo_label)
+	_ui.add_child(_selo)
+
+
+## The wall time `s` (seconds since 1970, UTC) on this computer's clock, `hh:mm:ss`.
+func _hora_local(s: float) -> String:
+	if s < 0.0:
+		return "--:--:--"
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0))
+	var d := Time.get_datetime_dict_from_unix_time(int(s) + bias * 60)
+	return "%02d:%02d:%02d" % [d["hour"], d["minute"], d["second"]]
+
+
+## The badge over the view: live (green), no new readings (amber), no connection (red),
+## session over or waiting (grey), with the time of the last reading.
+func _atualizar_selo() -> void:
+	if espelho == null or _selo == null:
+		return
+	var l: Dictionary = espelho.leitura()
+	var hora := _hora_local(float(l.get("hora_s", -1.0)))
+	var cor := Color(0.62, 0.65, 0.70)
+	match String(l.get("situacao", "")):
+		"ao_vivo":
+			var chave := "godot-gd-espelho-reproducao" if l.get("origem", "") == "reproducao" else "godot-gd-espelho-ao_vivo"
+			selo_texto = T(chave, [hora])
+			cor = Color(0.30, 0.80, 0.42)
+		"dados_velhos":
+			selo_texto = T("godot-gd-espelho-velho", ["%d" % int(l.get("segundos", 0.0)), hora])
+			cor = YELLOW
+		"sem_conexao":
+			if String(l.get("conexao", "")) != "":
+				selo_texto = T("godot-gd-espelho-conexao_caida", [l["conexao"]])
+			elif float(l.get("segundos", 0.0)) > 0.0:
+				selo_texto = T("godot-gd-espelho-sem_gemeo", ["%d" % int(l["segundos"])])
+			else:
+				selo_texto = T("godot-gd-espelho-sem_gemeo_erro")
+			cor = RED
+		"encerrado":
+			selo_texto = T("godot-gd-espelho-encerrado", [hora])
+		_:
+			selo_texto = T("godot-gd-espelho-aguardando")
+	_selo_label.text = selo_texto
+	_selo_label.tooltip_text = String(l.get("erro", ""))
+	_selo_label.add_theme_color_override("font_color", cor.lightened(0.25))
+	_selo_estilo.border_color = cor
+	_selo.reset_size()
+	var area: Rect2 = ui.central_rect() if ui != null else get_viewport().get_visible_rect()
+	if area.size.x <= 0.0:
+		area = get_viewport().get_visible_rect()
+	_selo.position = Vector2(area.position.x + (area.size.x - _selo.size.x) * 0.5, area.position.y + 12.0)

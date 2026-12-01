@@ -1951,3 +1951,25 @@ godot-gd-ambiental-cartao_fluxo = { $p1 }: { $p2 }
 godot-gd-ambiental-cartao_co2 = CO₂ equivalent: { $p1 } kg
 godot-gd-ambiental-cartao_falta = Missing factor: { $p1 }
 godot-gd-ambiental-cartao_fechar = Click away from the part to close.
+
+## Espelho do gêmeo digital na vista 3D
+godot-espelho-fase-operando = running
+godot-espelho-fase-setup = setup
+godot-espelho-fase-parada = stopped
+godot-espelho-fase-falha = failure
+godot-espelho-sem_leitura = no reading
+godot-ui-bar-gemeo_ao_vivo = Live digital twin (mirror)…
+godot-ui-bar-gemeo_parar = Stop the twin's mirror
+godot-gd-espelho-ao_vivo = LIVE · { $p1 }
+godot-gd-espelho-reproducao = LIVE (RECORDING) · { $p1 }
+godot-gd-espelho-velho = NO NEW READINGS FOR { $p1 } s · { $p2 }
+godot-gd-espelho-sem_gemeo = NO CONNECTION TO THE TWIN FOR { $p1 } s
+godot-gd-espelho-sem_gemeo_erro = NO CONNECTION TO THE TWIN
+godot-gd-espelho-conexao_caida = NO CONNECTION: { $p1 }
+godot-gd-espelho-encerrado = SESSION ENDED · { $p1 }
+godot-gd-espelho-aguardando = WAITING FOR THE TWIN…
+godot-gd-espelho-ligado = Twin's mirror on ({ $p1 }): the view shows the real plant.
+godot-gd-espelho-desligado = Twin's mirror off: the view goes back to the simulation.
+godot-gd-espelho-escolher = Mirror file of the digital twin (utsim gemeo … --espelho file.json)
+godot-gd-espelho-fonte_invalida = Twin's mirror: { $p1 }
+godot-gd-espelho-saiu = Twin's mirror turned off to play the simulation.

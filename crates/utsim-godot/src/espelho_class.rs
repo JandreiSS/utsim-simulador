@@ -5,7 +5,7 @@
 
 use godot::prelude::*;
 
-use crate::espelho::{Fase, Fonte, Leitor};
+use crate::espelho::{Fase, Fonte, Leitor, Mensagem};
 use crate::put;
 
 /// O espelho de um gêmeo: um arquivo (`utsim gemeo ... --espelho arquivo.json`) ou o
@@ -16,6 +16,13 @@ pub struct UtsimEspelho {
     leitor: Option<Leitor>,
     last_error: String,
     base: Base<RefCounted>,
+}
+
+impl UtsimEspelho {
+    /// The last message read (for the real frame of the playback).
+    pub(crate) fn mensagem(&self) -> Option<Mensagem> {
+        self.leitor.as_ref()?.leitura().mensagem
+    }
 }
 
 fn rgb(c: [f32; 3]) -> Color {
