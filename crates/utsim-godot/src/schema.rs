@@ -747,7 +747,7 @@ pub const OUTPUT_RULES: [(&str, &str); 6] = [
     ("Script", "godot-campo-script"),
 ];
 
-fn output_id(rule: &OutputRule) -> &'static str {
+pub(crate) fn output_id(rule: &OutputRule) -> &'static str {
     match rule {
         OutputRule::FirstAvailable => "FirstAvailable",
         OutputRule::RoundRobin => "RoundRobin",

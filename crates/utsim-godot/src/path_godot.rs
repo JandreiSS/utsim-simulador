@@ -48,6 +48,15 @@ fn route_dict(r: &RouteRow) -> VarDictionary {
     put(&mut d, "speed", r.speed);
     put(&mut d, "transit", r.transit);
     put(&mut d, "capacity", r.capacity as i64);
+    let outs: PackedStringArray = r
+        .outputs
+        .iter()
+        .map(|s| GString::from(s.as_str()))
+        .collect();
+    put(&mut d, "outputs", outs);
+    put(&mut d, "inputs", r.inputs as i64);
+    put(&mut d, "rule", GString::from(r.rule));
+    put(&mut d, "weights", floats(&r.weights));
     d
 }
 
@@ -438,6 +447,21 @@ impl UtsimTrajetos {
     fn por_no(&mut self, name: GString, path: bool, index: i64, at: Vector3) -> bool {
         let n = name.to_string();
         self.edit(|e| e.set_route_node(&n, path, index.max(0) as usize, m(at)))
+            .is_some()
+    }
+
+    /// A regra do desvio (a regra de saída) da esteira `name`.
+    #[func]
+    fn por_regra_desvio(&mut self, name: GString, rule: GString) -> bool {
+        let (n, r) = (name.to_string(), rule.to_string());
+        self.edit(|e| e.set_divert_rule(&n, &r)).is_some()
+    }
+
+    /// O peso da saída `k` (0 a primeira) do desvio da esteira `name`.
+    #[func]
+    fn por_peso_desvio(&mut self, name: GString, k: i64, weight: f64) -> bool {
+        let n = name.to_string();
+        self.edit(|e| e.set_divert_weight(&n, k.max(0) as usize, weight))
             .is_some()
     }
 

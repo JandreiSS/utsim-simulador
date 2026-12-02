@@ -47,6 +47,9 @@ const STEEP := Color(1.0, 0.35, 0.25)
 const STICK := Color(0.85, 0.88, 0.95, 0.8)
 ## The curve handles in the middle of the segments of the selected route.
 const CURVE := Color(1.0, 0.62, 0.20)
+## The node where a belt splits into several (a divert) and where several meet (a merge).
+const DIVERT := Color(0.95, 0.45, 0.85)
+const MERGE := Color(0.55, 0.65, 1.0)
 ## Chevrons of a belt's direction: every so many metres, this big, at most so many.
 const ARROW_STEP := 1.5
 const ARROW_SIZE := 0.16
@@ -87,6 +90,8 @@ var _press := {}
 var _dragging := false
 var _drag_at := Vector3.ZERO
 var _readout: Label3D
+## The labels over the diverts (the rule and, by weight, the share of each branch).
+var _divert_labels: Array[Label3D] = []
 ## The profile of the selected route (`trajeto_perfil.gd`), over the bottom of the view.
 var _perfil: TrajetoPerfil
 ## The length of the next segment being typed (digits and a comma), "" when none.
@@ -325,10 +330,14 @@ func press(p: Vector2, shift: bool) -> void:
 				nodes.append(int(h["index"]))
 			_select(sel_name, sel_path, nodes)
 			return
+		# Clicking again the only node selected (in the middle of a belt) starts a divert
+		# from it (see `release`).
+		var again: bool = same and sel_nodes.size() == 1 and sel_nodes[0] == int(h["index"])
 		if not (same and int(h["index"]) in sel_nodes):
 			_select(h["name"], h["path"], PackedInt32Array([int(h["index"])]))
 		var r := _route(h["name"], h["path"])
 		_press = h.duplicate()
+		_press["again"] = again
 		_press["pos"] = p
 		_press["from"] = (r["nodes"] as PackedVector3Array)[int(h["index"])]
 		# The ends of other routes held to this one (they go along; Alt lets go of them).
@@ -384,8 +393,9 @@ func _add_point(p: Vector2) -> void:
 		port = {"object": s["object"], "output": int(s["output"])}
 		# A port at another height (the end of a belt) sets the height.
 		draw_z = q.y
-	elif s["what"] == "linha" and not is_path():
-		# On the line of another belt: a T joint (merge at the end, divert at the start).
+	elif s["what"] in ["linha", "no"] and String(s["object"]) != "" and not is_path():
+		# On the line or on a middle node of another belt: a T joint (merge at the end,
+		# divert at the start).
 		port = {"object": s["object"], "output": -1, "line": true}
 		draw_z = q.y
 	if points.is_empty():
@@ -407,6 +417,8 @@ func _start_at(at: Vector3) -> void:
 	draw_z = q.y
 	if s["what"] == "porta":
 		start_port = {"object": s["object"], "output": int(s["output"])}
+	elif s["what"] in ["linha", "no"] and String(s["object"]) != "" and not is_path():
+		start_port = {"object": s["object"], "output": -1, "line": true}
 	points.append(q)
 	radii.append(0.0)
 	main.set_status(main.T("godot-gd-trajeto-comeca_em_m_altura_m", [_label(mode), _num(q.x), _num(-q.z), _num(q.y)]))
@@ -556,6 +568,10 @@ func release(_p: Vector2) -> void:
 			var tangent: Vector3 = nodes[n - 1] - nodes[n - 2] if i == n - 1 else nodes[0] - nodes[1]
 			_start_at(pr["from"])
 			_start_tangent = tangent
+		elif n > 0 and not pr["path"] and not is_path() and pr.get("again", false):
+			# A second click on a middle node of a belt: a belt that diverts from there.
+			_start_at(pr["from"])
+			main.set_status(main.T("godot-gd-trajeto-desvio-comeca", [pr["name"], i + 1]))
 		return
 	_dragging = false
 	var from: Vector3 = pr["from"]
@@ -994,6 +1010,7 @@ func panel() -> Array:
 		rows.append({"kind": "choice", "name": "Trajeto_Acionamento", "label": main.T("godot-gd-trajeto-acionamento"), "items": [[main.T("godot-gd-motorizada"), "motorizada"], [main.T("godot-gd-roletes-gravidade"), "gravidade"], [main.T("godot-gd-calha"), "calha"]], "value": r["drive"], "action": "trajeto_acionamento"})
 		rows.append({"kind": "button", "name": "Trajeto_Inverter", "text": main.T("godot-gd-trajeto-inverter_o_sentido"), "action": "trajeto_inverter"})
 		rows.append({"kind": "number", "name": "Trajeto_Largura", "label": main.T("godot-gd-trajeto-largura_m"), "value": snappedf(float(r["width"]), 0.001), "min": 0.1, "max": 3.0, "step": 0.05, "action": "trajeto_largura"})
+		_divert_rows(rows, r)
 	if sel_nodes.size() == 1:
 		var i := sel_nodes[0]
 		var n := nodes[i]
@@ -1016,6 +1033,112 @@ func panel() -> Array:
 		rows.append({"kind": "button", "name": "Trajeto_ApagarTrecho", "text": main.T("godot-gd-trajeto-apagar_o_trecho_entre_os"), "enabled": nodes.size() > 2, "action": "trajeto_apagar_trecho"})
 	rows.append({"kind": "help", "text": main.T("godot-gd-trajeto-arraste_o_losango_do_no")})
 	return rows
+
+
+## The divert of the selected belt (two or more outputs): its rule, as in Propriedades,
+## and with Weighted one weight per branch with its share; the merge (two or more inputs).
+func _divert_rows(rows: Array, r: Dictionary) -> void:
+	var outs: PackedStringArray = r.get("outputs", PackedStringArray())
+	if outs.size() >= 2:
+		rows.append({"kind": "section", "text": main.T("godot-gd-trajeto-desvio-titulo", [outs.size()])})
+		var items := [
+			[main.T("godot-opcao-primeira-livre"), "FirstAvailable"],
+			[main.T("godot-opcao-rodizio"), "RoundRobin"],
+			[main.T("godot-opcao-aleatoria"), "Random"],
+			[main.T("godot-campo-pesos"), "Weighted"],
+		]
+		var rule := String(r.get("rule", "FirstAvailable"))
+		if rule == "ByLabel":
+			items.append([main.T("godot-opcao-por-rotulo"), "ByLabel"])
+		elif rule == "Script":
+			items.append([main.T("godot-campo-script"), "Script"])
+		rows.append({"kind": "choice", "name": "Trajeto_RegraDesvio", "label": main.T("godot-gd-trajeto-regra-desvio"), "items": items, "value": rule, "action": "trajeto_regra_desvio"})
+		if rule == "Weighted":
+			var w := _weights(r)
+			var total := 0.0
+			for x in w:
+				total += x
+			for k in outs.size():
+				var pct := 100.0 * w[k] / total if total > 0.0 else 0.0
+				rows.append({"kind": "number", "name": "Trajeto_Peso_%d" % (k + 1), "label": main.T("godot-gd-trajeto-peso-saida", [k + 1, outs[k], _num(pct, 0)]), "value": w[k], "min": 0.0, "max": 1000.0, "step": 1.0, "action": "trajeto_peso_%d" % (k + 1)})
+		else:
+			rows.append({"kind": "help", "text": main.T("godot-gd-trajeto-desvio-ajuda")})
+	if int(r.get("inputs", 0)) >= 2:
+		rows.append({"kind": "info", "name": "Trajeto_Juncao", "text": main.T("godot-gd-trajeto-juncao-ordem", [int(r["inputs"])])})
+
+
+## The weights of a divert, one per output (1 where the rule has none).
+func _weights(r: Dictionary) -> PackedFloat64Array:
+	var outs: PackedStringArray = r.get("outputs", PackedStringArray())
+	var w: PackedFloat64Array = r.get("weights", PackedFloat64Array())
+	var out := PackedFloat64Array()
+	for k in outs.size():
+		out.append(w[k] if k < w.size() else 1.0)
+	return out
+
+
+## What the label over a divert says: the rule, and by weight the share of each branch.
+func _divert_text(r: Dictionary) -> String:
+	match String(r.get("rule", "FirstAvailable")):
+		"RoundRobin":
+			return main.T("godot-opcao-rodizio")
+		"Random":
+			return main.T("godot-opcao-aleatoria")
+		"ByLabel":
+			return main.T("godot-opcao-por-rotulo")
+		"Script":
+			return main.T("godot-campo-script")
+		"Weighted":
+			var w := _weights(r)
+			var total := 0.0
+			for x in w:
+				total += x
+			var parts := PackedStringArray()
+			for x in w:
+				parts.append("%s %%" % _num(100.0 * x / total if total > 0.0 else 0.0, 0))
+			return " · ".join(parts)
+	return main.T("godot-opcao-primeira-livre")
+
+
+func _divert_label(k: int) -> Label3D:
+	while _divert_labels.size() <= k:
+		var l := Label3D.new()
+		l.name = "DesvioTrajeto_%d" % _divert_labels.size()
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.fixed_size = true
+		l.no_depth_test = true
+		l.pixel_size = 0.0006
+		l.font_size = 22
+		l.outline_size = 8
+		l.modulate = DIVERT.lightened(0.4)
+		l.outline_modulate = Color(0.06, 0.07, 0.09, 0.95)
+		l.render_priority = 12
+		l.outline_render_priority = 11
+		l.visible = false
+		add_child(l)
+		_divert_labels.append(l)
+	return _divert_labels[k]
+
+
+## The diverts and merges of the drawn belts: a diamond at the node, and over a divert
+## the label with its rule. Returns how many labels were used.
+func _draw_branches(e: EditorUtsim) -> int:
+	var used := 0
+	for r in belts:
+		var nodes: PackedVector3Array = r["nodes"]
+		if nodes.size() < 2:
+			continue
+		if int(r.get("inputs", 0)) >= 2:
+			_diamond(e, nodes[0] + Vector3(0, 0.07, 0), 0.30, MERGE)
+		if (r.get("outputs", PackedStringArray()) as PackedStringArray).size() >= 2:
+			var end := nodes[nodes.size() - 1]
+			_diamond(e, end + Vector3(0, 0.08, 0), 0.38, DIVERT)
+			var l := _divert_label(used)
+			l.position = end + Vector3(0, 0.55, 0)
+			l.text = _divert_text(r)
+			l.visible = true
+			used += 1
+	return used
 
 
 ## The range of nodes the level and constant-slope buttons act on: the selected ones, or
@@ -1053,7 +1176,19 @@ func form(what: String, value: String) -> void:
 		edit_belt(value)
 		return
 	var r := _route(sel_name, sel_path)
+	if what.begins_with("trajeto_peso_"):
+		if tr.por_peso_desvio(sel_name, what.trim_prefix("trajeto_peso_").to_int() - 1, v):
+			main.after_edit()
+		else:
+			main.set_status(main.T("godot-gd-trajeto-nao_mudou", [tr.last_error()]))
+		return
 	match what:
+		"trajeto_regra_desvio":
+			if tr.por_regra_desvio(sel_name, value):
+				main.after_edit()
+			else:
+				main.set_status(main.T("godot-gd-trajeto-nao_mudou", [tr.last_error()]))
+			return
 		"trajeto_altura_desenho":
 			draw_z = maxf(v, 0.0)
 			return
@@ -1211,14 +1346,18 @@ func _update_profile() -> void:
 
 func draw(e: EditorUtsim) -> void:
 	_update_profile()
-	if not active():
+	var used := 0
+	if active():
+		for r in belts:
+			_draw_route(e, r, false)
+		for r in paths:
+			_draw_route(e, r, true)
+		used = _draw_branches(e)
+		_draw_drawing(e)
+	else:
 		_readout.visible = false
-		return
-	for r in belts:
-		_draw_route(e, r, false)
-	for r in paths:
-		_draw_route(e, r, true)
-	_draw_drawing(e)
+	for k in range(used, _divert_labels.size()):
+		_divert_labels[k].visible = false
 
 
 func _draw_route(e: EditorUtsim, r: Dictionary, path: bool) -> void:

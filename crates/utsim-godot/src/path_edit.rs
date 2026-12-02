@@ -212,13 +212,18 @@ pub fn snap_along(
             continue;
         }
         if let Some(r) = tr::valid_route(&o.kind) {
-            for n in abs_nodes(o.position, r) {
+            let nodes = abs_nodes(o.position, r);
+            let last = nodes.len().saturating_sub(1);
+            for (k, n) in nodes.into_iter().enumerate() {
+                // A middle node names its belt: a belt that starts or ends there is a
+                // divert or a merge, as on its line ([`Editor::add_belt_joined`]).
+                let inner = k > 0 && k < last;
                 offer(
                     d2(p, n),
                     Snap {
                         at: n,
                         what: "no",
-                        object: None,
+                        object: inner.then(|| o.name.clone()),
                         output: None,
                     },
                     &mut best,
@@ -440,6 +445,14 @@ pub struct RouteRow {
     pub transit: f64,
     /// Itens que cabem (comprimento ÷ item).
     pub capacity: usize,
+    /// Para onde a esteira entrega, na ordem das portas: com duas ou mais, é um desvio.
+    pub outputs: Vec<String>,
+    /// Quantas conexões entram nela: com duas ou mais, é uma junção.
+    pub inputs: usize,
+    /// A regra de saída (`FirstAvailable`, `RoundRobin`, `Random`, `Weighted`...) e os
+    /// pesos dela (vazios fora de `Weighted`).
+    pub rule: &'static str,
+    pub weights: Vec<f64>,
 }
 
 /// As esteiras desenhadas sem o resto da linha do painel (nome, posição e trajeto): o
@@ -463,6 +476,21 @@ pub fn routes(model: &Model) -> Vec<RouteRow> {
             else {
                 return None;
             };
+            let outputs: Vec<String> = model
+                .connections
+                .iter()
+                .filter(|(a, _)| *a == o.name)
+                .map(|(_, b)| b.clone())
+                .collect();
+            let inputs = model
+                .connections
+                .iter()
+                .filter(|(_, b)| *b == o.name)
+                .count();
+            let weights = match &o.output {
+                utsim_core::OutputRule::Weighted(w) => w.clone(),
+                _ => Vec::new(),
+            };
             let line = r.line(o.position);
             let length = r.length();
             let v = r.speed(*speed);
@@ -484,6 +512,10 @@ pub fn routes(model: &Model) -> Vec<RouteRow> {
                 } else {
                     0
                 },
+                outputs,
+                inputs,
+                rule: crate::schema::output_id(&o.output),
+                weights,
             })
         })
         .collect()
@@ -915,6 +947,51 @@ impl Editor {
         }
     }
 
+    /// A regra do desvio da esteira `name` (a regra de saída dela, como nas
+    /// Propriedades): `FirstAvailable`, `RoundRobin`, `Random`, `Weighted`...
+    pub fn set_divert_rule(&mut self, name: &str, rule: &str) -> Result<(), String> {
+        self.set_property(
+            name,
+            "output",
+            &crate::schema::Value::Text(rule.into()),
+            &[],
+        )
+    }
+
+    /// O peso da saída `k` (na ordem das portas) do desvio da esteira `name`: a regra
+    /// passa a ser `Weighted`, com um peso por saída (1 nas que não tinham).
+    pub fn set_divert_weight(&mut self, name: &str, k: usize, weight: f64) -> Result<(), String> {
+        let row = routes(self.model())
+            .into_iter()
+            .find(|r| r.name == name)
+            .ok_or_else(|| {
+                fx(
+                    "godot-path-edit-nao_e_uma_esteira_desenhada",
+                    &[("name", vx(&name))],
+                )
+            })?;
+        let n = row.outputs.len();
+        if k >= n {
+            return Err(fx(
+                "godot-path-edit-nao_tem_a_saida",
+                &[("name", vx(&name)), ("k", vx(&(k + 1)))],
+            ));
+        }
+        let mut w = row.weights.clone();
+        w.resize(n, 1.0);
+        w[k] = if weight.is_finite() {
+            weight.max(0.0)
+        } else {
+            0.0
+        };
+        self.set_property(
+            name,
+            "output.weights",
+            &crate::schema::Value::Text(crate::ron_text::floats(&w)),
+            &[],
+        )
+    }
+
     /// Move o trajeto inteiro por `d` (m; a altura também). Na esteira, muda só a posição
     /// dela (os nós são relativos); no caminho, todos os pontos.
     pub fn move_route(&mut self, name: &str, path: bool, d: [f64; 3]) -> Result<(), String> {
@@ -1194,6 +1271,14 @@ impl Editor {
             }
         }
         let (_, i, q) = best;
+        // Exactly on a middle node (a branch from a node): split there, without a node on
+        // top of it.
+        if i > 0 && d2(q, nodes[i]) < 1e-3 {
+            return self.split_route(name, i);
+        }
+        if i + 2 < nodes.len() && d2(q, nodes[i + 1]) < 1e-3 {
+            return self.split_route(name, i + 1);
+        }
         self.insert_route_node(name, false, i, q)?;
         self.split_route(name, i + 1)
     }
@@ -2467,5 +2552,91 @@ mod tests {
         assert_ne!(s.what, "porta");
         assert!(skipped(Some(&both), &b));
         assert!(!skipped(Some(&both), "outra"));
+    }
+
+    /// A belt that starts on a middle node of another one is a divert from there: the
+    /// other one is split at that node (no node on top of it) and its first half delivers
+    /// to the second half and to the new belt; the rule of the divert is its output rule.
+    #[test]
+    fn a_belt_starting_on_a_middle_node_diverts_from_it() {
+        let mut e = Editor::new("t");
+        let main = belt(
+            &mut e,
+            &[[0.0, 0.0, 0.8], [5.0, 0.0, 0.8], [10.0, 0.0, 0.8]],
+        );
+        let s = snap(e.model(), [5.1, 0.1, 0.8], 0.0, 0.5, None, None);
+        assert_eq!((s.what, s.object.as_deref()), ("no", Some(main.as_str())));
+        // The ends of a belt are ports, not middle nodes.
+        let end = snap(e.model(), [10.1, 0.1, 0.8], 0.0, 0.5, None, None);
+        assert_eq!(end.what, "porta");
+        let side = e
+            .add_belt_joined(
+                BELT_SIMPLE,
+                &[s.at, [5.0, 5.0, 0.8]],
+                &[],
+                None,
+                None,
+                Some(&main),
+                None,
+            )
+            .unwrap();
+        let rows = routes(e.model());
+        assert_eq!(rows.len(), 3);
+        let m = rows.iter().find(|r| r.name == main).unwrap();
+        assert_eq!(m.nodes, vec![[0.0, 0.0, 0.8], [5.0, 0.0, 0.8]]);
+        assert_eq!(m.outputs.len(), 2);
+        assert!(m.outputs.contains(&side));
+        assert_eq!(m.rule, "FirstAvailable");
+        let second = m.outputs.iter().find(|o| **o != side).unwrap().clone();
+        let r2 = rows.iter().find(|r| r.name == second).unwrap();
+        assert_eq!(r2.nodes, vec![[5.0, 0.0, 0.8], [10.0, 0.0, 0.8]]);
+        assert_eq!(r2.inputs, 1);
+        // The rule and the weights from the route's panel.
+        e.set_divert_rule(&main, "RoundRobin").unwrap();
+        let m = routes(e.model())
+            .into_iter()
+            .find(|r| r.name == main)
+            .unwrap();
+        assert_eq!(m.rule, "RoundRobin");
+        let k = m.outputs.iter().position(|o| *o == side).unwrap();
+        e.set_divert_weight(&main, k, 3.0).unwrap();
+        let m = routes(e.model())
+            .into_iter()
+            .find(|r| r.name == main)
+            .unwrap();
+        assert_eq!(m.rule, "Weighted");
+        let mut want = vec![1.0, 1.0];
+        want[k] = 3.0;
+        assert_eq!(m.weights, want);
+        assert!(e.set_divert_weight(&main, 2, 1.0).is_err());
+    }
+
+    /// A belt that ends on a middle node of another one merges into it there.
+    #[test]
+    fn a_belt_ending_on_a_middle_node_merges_into_it() {
+        let mut e = Editor::new("t");
+        let main = belt(
+            &mut e,
+            &[[0.0, 0.0, 0.8], [5.0, 0.0, 0.8], [10.0, 0.0, 0.8]],
+        );
+        let side = e
+            .add_belt_joined(
+                BELT_SIMPLE,
+                &[[5.0, -5.0, 0.8], [5.0, 0.0, 0.8]],
+                &[],
+                None,
+                None,
+                None,
+                Some(&main),
+            )
+            .unwrap();
+        let rows = routes(e.model());
+        let s = rows.iter().find(|r| r.name == side).unwrap();
+        assert_eq!(s.outputs.len(), 1);
+        let second = s.outputs[0].clone();
+        let r2 = rows.iter().find(|r| r.name == second).unwrap();
+        assert_eq!(r2.inputs, 2);
+        assert_eq!(r2.nodes[0], [5.0, 0.0, 0.8]);
+        assert_eq!(rows.iter().find(|r| r.name == main).unwrap().nodes.len(), 2);
     }
 }
