@@ -122,6 +122,14 @@ impl UtsimTrajetos {
         Some(f(b.editor.model()))
     }
 
+    /// Reads through the document's editor (what only the editor knows, as the ends held
+    /// to a node).
+    fn model_editor<T>(&self, f: impl FnOnce(&crate::document::Editor) -> T) -> Option<T> {
+        let d = self.doc.as_ref()?;
+        let b = d.bind();
+        Some(f(&b.editor))
+    }
+
     /// Runs an edit on the document's editor; `true` when it went through.
     fn edit<T>(
         &mut self,
@@ -424,12 +432,33 @@ impl UtsimTrajetos {
             .unwrap_or_default()
     }
 
-    /// Põe o nó em `at` (X, Y e altura exatos).
+    /// Põe o nó em `at` (X, Y e altura exatos). Numa ponta, as pontas presas a ela (de
+    /// outras esteiras ligadas ou caminhos, no mesmo lugar) andam junto.
     #[func]
     fn por_no(&mut self, name: GString, path: bool, index: i64, at: Vector3) -> bool {
         let n = name.to_string();
         self.edit(|e| e.set_route_node(&n, path, index.max(0) as usize, m(at)))
             .is_some()
+    }
+
+    /// `por_no` sem levar as pontas presas (Alt ao arrastar): o nó se solta delas.
+    #[func]
+    fn por_no_solto(&mut self, name: GString, path: bool, index: i64, at: Vector3) -> bool {
+        let n = name.to_string();
+        self.edit(|e| e.set_route_node_alone(&n, path, index.max(0) as usize, m(at)))
+            .is_some()
+    }
+
+    /// Os nomes dos trajetos cujas pontas estão presas à ponta `index` de `name` (andam
+    /// junto com ela), um por ponta; vazio num nó do meio.
+    #[func]
+    fn pontas_presas(&self, name: GString, path: bool, index: i64) -> PackedStringArray {
+        let n = name.to_string();
+        self.model_editor(|e| e.linked_ends(&n, path, index.max(0) as usize))
+            .unwrap_or_default()
+            .iter()
+            .map(|(name, ..)| GString::from(name.as_str()))
+            .collect()
     }
 
     /// Desloca os nós `indices` por `d` (Godot), um passo de desfazer.

@@ -105,7 +105,8 @@ fn abs_nodes(origin: [f64; 3], r: &BeltRoute) -> Vec<[f64; 3]> {
 /// 3. com `prev`, o ângulo em passos de [`ANGLE_STEP`] e o comprimento no passo da grade;
 /// 4. a grade.
 ///
-/// `skip` é a esteira que se edita (não encaixa nela mesma).
+/// `skip` é a esteira que se edita (não encaixa nela mesma); vários nomes vão separados por
+/// quebra de linha (as pontas presas que andam junto com o nó arrastado, [`skipped`]).
 pub fn snap(
     model: &Model,
     p: [f64; 3],
@@ -115,6 +116,11 @@ pub fn snap(
     skip: Option<&str>,
 ) -> Snap {
     snap_along(model, p, step, radius, prev, None, skip)
+}
+
+/// `name` está na lista `skip` de [`snap`] (nomes separados por quebra de linha).
+pub fn skipped(skip: Option<&str>, name: &str) -> bool {
+    skip.is_some_and(|s| s.split('\n').any(|k| k == name))
 }
 
 /// Até quantos graus da direção do trecho anterior o próximo nó segue reto
@@ -140,7 +146,7 @@ pub fn snap_along(
         }
     };
     for (name, i, e) in model.belt_ends() {
-        if skip == Some(name.as_str()) {
+        if skipped(skip, &name) {
             continue;
         }
         for (end, output) in [(i, false), (e, true)] {
@@ -202,7 +208,7 @@ pub fn snap_along(
         return s;
     }
     for o in &model.objects {
-        if skip == Some(o.name.as_str()) {
+        if skipped(skip, &o.name) {
             continue;
         }
         if let Some(r) = tr::valid_route(&o.kind) {
@@ -220,7 +226,7 @@ pub fn snap_along(
             }
         }
     }
-    for a in &model.aisles {
+    for a in model.aisles.iter().filter(|a| !skipped(skip, &a.name)) {
         for (k, q) in a.points.iter().enumerate() {
             let z = a.heights.get(k).copied().unwrap_or(0.0);
             offer(
@@ -240,7 +246,7 @@ pub fn snap_along(
     }
     // On the line of a drawn belt, away from its ends: a T joint (merge or divert).
     for (name, origin, route) in drawn(model) {
-        if skip == Some(name) {
+        if skipped(skip, name) {
             continue;
         }
         let line = route.line(origin);
@@ -270,7 +276,7 @@ pub fn snap_along(
         }
     }
     // On the line of a floor path: a T-junction (the aisle network joins there).
-    for a in &model.aisles {
+    for a in model.aisles.iter().filter(|a| !skipped(skip, &a.name)) {
         let line = a.centerline();
         for w in line.windows(2) {
             let (u, v) = (w[0], w[1]);
@@ -704,8 +710,37 @@ impl Editor {
         })
     }
 
-    /// Põe o nó `index` em `p` (absoluto: X, Y e altura exatos).
+    /// Põe o nó `index` em `p` (absoluto: X, Y e altura exatos). Numa ponta, as pontas
+    /// presas a ela ([`Editor::linked_ends`]) andam o mesmo tanto, no mesmo passo de
+    /// desfazer: a junção não se quebra.
     pub fn set_route_node(
+        &mut self,
+        name: &str,
+        path: bool,
+        index: usize,
+        p: [f64; 3],
+    ) -> Result<(), String> {
+        let held = self.linked_ends(name, path, index);
+        let Some(old) = self
+            .node_abs(name, path, index)
+            .filter(|_| !held.is_empty())
+        else {
+            return self.set_route_node_alone(name, path, index, p);
+        };
+        let q = round3(p);
+        let d = [q[0] - old[0], q[1] - old[1], q[2] - old[2]];
+        self.group(|e| {
+            e.set_route_node_alone(name, path, index, q)?;
+            for (n, pth, i) in &held {
+                e.nudge_route_nodes_alone(n, *pth, &[*i], d)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// [`Editor::set_route_node`] sem levar as pontas presas (Alt ao arrastar): o nó se
+    /// solta dos vizinhos.
+    pub fn set_route_node_alone(
         &mut self,
         name: &str,
         path: bool,
@@ -734,7 +769,36 @@ impl Editor {
     }
 
     /// Desloca os nós `indices` por `d` (mover vários juntos; o ajuste fino pelo teclado).
+    /// As pontas presas às pontas movidas andam junto, no mesmo passo de desfazer.
     pub fn nudge_route_nodes(
+        &mut self,
+        name: &str,
+        path: bool,
+        indices: &[usize],
+        d: [f64; 3],
+    ) -> Result<(), String> {
+        let mut held: Vec<(String, bool, usize)> = Vec::new();
+        for &i in indices {
+            for h in self.linked_ends(name, path, i) {
+                if !held.contains(&h) {
+                    held.push(h);
+                }
+            }
+        }
+        if held.is_empty() {
+            return self.nudge_route_nodes_alone(name, path, indices, d);
+        }
+        self.group(|e| {
+            e.nudge_route_nodes_alone(name, path, indices, d)?;
+            for (n, pth, i) in &held {
+                e.nudge_route_nodes_alone(n, *pth, &[*i], d)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// [`Editor::nudge_route_nodes`] sem levar as pontas presas.
+    pub fn nudge_route_nodes_alone(
         &mut self,
         name: &str,
         path: bool,
@@ -761,6 +825,94 @@ impl Editor {
                 n.at = round3([n.at[0] + d[0], n.at[1] + d[1], n.at[2] + d[2]]);
             }
         })
+    }
+
+    /// Posição absoluta do nó `index` de um trajeto (no caminho, a altura do ponto).
+    fn node_abs(&self, name: &str, path: bool, index: usize) -> Option<[f64; 3]> {
+        if path {
+            let a = self.model().aisles.iter().find(|a| a.name == name)?;
+            let p = a.points.get(index)?;
+            return Some([p[0], p[1], a.heights.get(index).copied().unwrap_or(0.0)]);
+        }
+        let (_, origin, r) = drawn(self.model()).find(|(n, ..)| *n == name)?;
+        abs_nodes(origin, r).get(index).copied()
+    }
+
+    /// As pontas de outros trajetos presas à ponta `index` de `name` (a primeira ou a
+    /// última; num nó do meio, nenhuma): no mesmo lugar em planta, a menos de
+    /// [`JOIN_TOL`]. Entre esteiras, só as ligadas a ela, direto ou por outra ponta presa
+    /// (num T, as duas metades da esteira dividida e a que chega ou sai ali); a altura pode
+    /// ser outra (a queda de uma esteira na seguinte). Entre caminhos, toda ponta no mesmo
+    /// lugar (a rede de corredores os junta ali). `(nome, é caminho, índice do nó)`.
+    pub fn linked_ends(&self, name: &str, path: bool, index: usize) -> Vec<(String, bool, usize)> {
+        let m = self.model();
+        let is_end = |n: usize| n >= 2 && (index == 0 || index + 1 == n);
+        if path {
+            let Some(a) = m.aisles.iter().find(|a| a.name == name) else {
+                return Vec::new();
+            };
+            if !is_end(a.points.len()) {
+                return Vec::new();
+            }
+            let at = [a.points[index][0], a.points[index][1], 0.0];
+            let mut out = Vec::new();
+            for b in m
+                .aisles
+                .iter()
+                .filter(|b| b.name != name && b.points.len() >= 2)
+            {
+                let k = b.points.len();
+                for i in [0, k - 1] {
+                    let q = b.points[i];
+                    if d2(at, [q[0], q[1], 0.0]) < JOIN_TOL {
+                        out.push((b.name.clone(), true, i));
+                    }
+                }
+            }
+            return out;
+        }
+        let Some((_, origin, r)) = drawn(m).find(|(n, ..)| *n == name) else {
+            return Vec::new();
+        };
+        let nodes = abs_nodes(origin, r);
+        if !is_end(nodes.len()) {
+            return Vec::new();
+        }
+        let at = nodes[index];
+        let mut near: Vec<(String, usize)> = Vec::new();
+        for (other, o, rr) in drawn(m).filter(|(n, ..)| *n != name) {
+            let ns = abs_nodes(o, rr);
+            if ns.len() < 2 {
+                continue;
+            }
+            for i in [0, ns.len() - 1] {
+                if d2(at, ns[i]) < JOIN_TOL {
+                    near.push((other.to_string(), i));
+                }
+            }
+        }
+        let linked = |a: &str, b: &str| {
+            m.connections
+                .iter()
+                .any(|(f, t)| (f == a && t == b) || (f == b && t == a))
+        };
+        let mut held: Vec<String> = vec![name.to_string()];
+        let mut out: Vec<(String, bool, usize)> = Vec::new();
+        loop {
+            let before = out.len();
+            for (other, i) in &near {
+                let taken = out.iter().any(|(n, _, j)| n == other && j == i);
+                if !taken && held.iter().any(|h| linked(h, other)) {
+                    out.push((other.clone(), false, *i));
+                    if !held.contains(other) {
+                        held.push(other.clone());
+                    }
+                }
+            }
+            if out.len() == before {
+                return out;
+            }
+        }
     }
 
     /// Move o trajeto inteiro por `d` (m; a altura também). Na esteira, muda só a posição
@@ -2178,5 +2330,142 @@ mod tests {
             .unwrap();
         assert_eq!(e.model().aisles[0].points.len(), 4);
         assert_eq!(e.model().aisles[0].radii, vec![0.0, 0.0, 2.0, 0.0]);
+    }
+
+    fn nodes_of_route(e: &Editor, name: &str) -> Vec<[f64; 3]> {
+        routes(e.model())
+            .into_iter()
+            .find(|r| r.name == name)
+            .unwrap()
+            .nodes
+    }
+
+    /// Two belts in series: moving the end of the first one takes the start of the
+    /// second along (one undo step); with Alt (`_alone`) it goes by itself.
+    #[test]
+    fn the_end_of_a_belt_takes_the_start_of_the_next_one_along() {
+        let mut e = Editor::new("t");
+        let a = belt(&mut e, &[[0.0, 0.0, 0.8], [4.0, 0.0, 0.8]]);
+        let b = belt(&mut e, &[[4.0, 0.0, 0.8], [8.0, 0.0, 0.8]]);
+        e.apply(Command::Connect {
+            from: a.clone(),
+            to: b.clone(),
+        })
+        .unwrap();
+        assert_eq!(e.linked_ends(&a, false, 1), vec![(b.clone(), false, 0)]);
+        assert!(e.linked_ends(&a, false, 0).is_empty());
+        let before = e.model().clone();
+        e.set_route_node(&a, false, 1, [4.0, 2.0, 0.8]).unwrap();
+        assert_eq!(nodes_of_route(&e, &a)[1], [4.0, 2.0, 0.8]);
+        assert_eq!(nodes_of_route(&e, &b)[0], [4.0, 2.0, 0.8]);
+        assert_eq!(nodes_of_route(&e, &b)[1], [8.0, 0.0, 0.8]);
+        e.doc.undo();
+        assert_eq!(e.model(), &before);
+        e.set_route_node_alone(&a, false, 1, [4.0, 2.0, 0.8])
+            .unwrap();
+        assert_eq!(nodes_of_route(&e, &b)[0], [4.0, 0.0, 0.8]);
+        // The arrows move the end node and its partner too.
+        e.doc.undo();
+        e.nudge_route_nodes(&b, false, &[0], [0.0, -1.0, 0.0])
+            .unwrap();
+        assert_eq!(nodes_of_route(&e, &a)[1], [4.0, -1.0, 0.8]);
+        assert_eq!(nodes_of_route(&e, &b)[0], [4.0, -1.0, 0.8]);
+    }
+
+    /// Ends in the same place that are not connected are not held: two belts that only
+    /// touch stay apart.
+    #[test]
+    fn ends_that_only_touch_are_not_held() {
+        let mut e = Editor::new("t");
+        let a = belt(&mut e, &[[0.0, 0.0, 0.8], [4.0, 0.0, 0.8]]);
+        let b = belt(&mut e, &[[4.0, 0.0, 0.8], [4.0, 4.0, 0.8]]);
+        assert!(e.linked_ends(&a, false, 1).is_empty());
+        e.set_route_node(&a, false, 1, [5.0, 0.0, 0.8]).unwrap();
+        assert_eq!(nodes_of_route(&e, &b)[0], [4.0, 0.0, 0.8]);
+    }
+
+    /// A drop: the end of the upper belt and the start of the lower one share the plan
+    /// point, not the height. Both move by the same amount, and the drop stays.
+    #[test]
+    fn a_drop_between_belts_moves_together_and_keeps_its_height() {
+        let mut e = Editor::new("t");
+        let a = belt(&mut e, &[[0.0, 0.0, 1.2], [4.0, 0.0, 1.2]]);
+        let b = belt(&mut e, &[[4.0, 0.0, 0.8], [8.0, 0.0, 0.8]]);
+        e.apply(Command::Connect {
+            from: a.clone(),
+            to: b.clone(),
+        })
+        .unwrap();
+        e.set_route_node(&a, false, 1, [5.0, 1.0, 1.3]).unwrap();
+        assert_eq!(nodes_of_route(&e, &b)[0], [5.0, 1.0, 0.9]);
+    }
+
+    /// At a T, the belt that arrives and the two halves of the one it was split into share
+    /// the node: moving any of them moves the three.
+    #[test]
+    fn the_node_of_a_t_junction_moves_the_three_ends() {
+        let mut e = Editor::new("t");
+        let main = belt(&mut e, &[[0.0, 0.0, 0.8], [10.0, 0.0, 0.8]]);
+        let side = e
+            .add_belt_joined(
+                BELT_SIMPLE,
+                &[[6.0, -5.0, 0.8], [6.0, 0.0, 0.8]],
+                &[],
+                None,
+                None,
+                None,
+                Some(&main),
+            )
+            .unwrap();
+        let second = e
+            .model()
+            .connections
+            .iter()
+            .find(|(f, _)| *f == side)
+            .map(|(_, t)| t.clone())
+            .unwrap();
+        let mut held = e.linked_ends(&side, false, 1);
+        held.sort();
+        let mut want = vec![(main.clone(), false, 1), (second.clone(), false, 0)];
+        want.sort();
+        assert_eq!(held, want);
+        e.set_route_node(&side, false, 1, [6.0, 1.0, 0.8]).unwrap();
+        assert_eq!(*nodes_of_route(&e, &main).last().unwrap(), [6.0, 1.0, 0.8]);
+        assert_eq!(nodes_of_route(&e, &second)[0], [6.0, 1.0, 0.8]);
+        // From the half that goes on, the other two come along as well.
+        e.doc.undo();
+        assert_eq!(e.linked_ends(&second, false, 0).len(), 2);
+    }
+
+    /// Two floor paths that meet end to end: the network joins them there, so the end of
+    /// one takes the end of the other along.
+    #[test]
+    fn floor_paths_meeting_end_to_end_move_together() {
+        let mut e = Editor::new("t");
+        let p = e
+            .add_floor_path(&[[0.0, 0.0, 0.0], [4.0, 0.0, 0.0]], &[], 1.2)
+            .unwrap();
+        let q = e
+            .add_floor_path(&[[4.0, 0.0, 0.0], [4.0, 6.0, 0.0]], &[], 1.2)
+            .unwrap();
+        assert_eq!(e.linked_ends(&p, true, 1), vec![(q.clone(), true, 0)]);
+        e.set_route_node(&p, true, 1, [5.0, 0.0, 0.0]).unwrap();
+        let a = e.model().aisles.iter().find(|a| a.name == q).unwrap();
+        assert_eq!(a.points[0], [5.0, 0.0]);
+    }
+
+    /// The snap of a dragged end skips the ends that go with it (names one per line).
+    #[test]
+    fn the_snap_skips_every_name_of_the_list() {
+        let mut e = Editor::new("t");
+        let a = belt(&mut e, &[[0.0, 0.0, 0.8], [4.0, 0.0, 0.8]]);
+        let b = belt(&mut e, &[[4.0, 0.0, 0.8], [8.0, 0.0, 0.8]]);
+        let s = snap(e.model(), [4.1, 0.1, 0.8], 0.0, 0.5, None, Some(&a));
+        assert_eq!(s.what, "porta");
+        let both = format!("{a}\n{b}");
+        let s = snap(e.model(), [4.1, 0.1, 0.8], 0.0, 0.5, None, Some(&both));
+        assert_ne!(s.what, "porta");
+        assert!(skipped(Some(&both), &b));
+        assert!(!skipped(Some(&both), "outra"));
     }
 }

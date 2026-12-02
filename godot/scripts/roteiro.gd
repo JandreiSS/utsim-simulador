@@ -1173,6 +1173,21 @@ func _check(c: Dictionary, k: int) -> void:
 						var good := absf(mp.x - float(want.get("x", mp.x))) <= tol and absf(mp.y - float(want.get("y", mp.y))) <= tol
 						report.call("posição do nó %s" % want["no"], good, "está em (%s, %s)" % [mp.x, mp.y])
 				report.call("nó %s" % want["no"], found, str(_main.editor.rede.net["nodes"]))
+			"no_trajeto":
+				# A node of a drawn belt (or of a floor path, `caminho`), in model plan
+				# coordinates; `indice` -1 is the last one.
+				var tj: EditorTrajetos = _main.editor.trajetos
+				var r: Dictionary = tj._route(String(want["trajeto"]), bool(want.get("caminho", false)))
+				var ns: PackedVector3Array = r.get("nodes", PackedVector3Array())
+				var i := int(want.get("indice", 0))
+				if i < 0:
+					i += ns.size()
+				var has := i >= 0 and i < ns.size()
+				report.call("nó %s de %s" % [want.get("indice", 0), want["trajeto"]], has, str(ns))
+				if has:
+					var tol := float(want.get("tolerancia", 0.02))
+					var good := absf(ns[i].x - float(want["x"])) <= tol and absf(-ns[i].z - float(want["y"])) <= tol
+					report.call("posição do nó %s de %s" % [want.get("indice", 0), want["trajeto"]], good, "está em (%s, %s)" % [ns[i].x, -ns[i].z])
 			"texto":
 				var ctl := _control(String(want["controle"]))
 				var shown := _text_of(ctl) if ctl != null else "(controle ausente)"

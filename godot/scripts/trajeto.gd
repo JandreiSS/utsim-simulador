@@ -331,6 +331,8 @@ func press(p: Vector2, shift: bool) -> void:
 		_press = h.duplicate()
 		_press["pos"] = p
 		_press["from"] = (r["nodes"] as PackedVector3Array)[int(h["index"])]
+		# The ends of other routes held to this one (they go along; Alt lets go of them).
+		_press["presas"] = tr.pontas_presas(h["name"], h["path"], int(h["index"]))
 		_dragging = false
 		_status_node()
 		return
@@ -472,7 +474,11 @@ func drag(p: Vector2) -> void:
 		if lock != "":
 			_drag_at = lock_axis(from, v, lock, main.snap_step())
 		else:
-			var s := _snap(v, null, "" if _press["path"] else String(_press["name"]))
+			# Not onto itself nor onto the ends that go along with it.
+			var skip: PackedStringArray = _press.get("presas", PackedStringArray())
+			if not _press["path"]:
+				skip.append(String(_press["name"]))
+			var s := _snap(v, null, "\n".join(skip))
 			_drag_at = s["at"]
 			if s["what"] != "porta" and s["what"] != "no":
 				_drag_at.y = from.y
@@ -485,6 +491,12 @@ func drag(p: Vector2) -> void:
 			text += "\n" + main.T("godot-gd-trajeto-leitura-eixo-x")
 		"y":
 			text += "\n" + main.T("godot-gd-trajeto-leitura-eixo-y")
+	var held := (_press.get("presas", PackedStringArray()) as PackedStringArray).size()
+	if held > 0 and _press["handle"] in ["xy", "z"]:
+		if Input.is_key_pressed(KEY_ALT):
+			text += "\n" + main.T("godot-gd-trajeto-leitura-solto")
+		else:
+			text += "\n" + main.T("godot-gd-trajeto-leitura-presas", [held])
 	_readout_at(_drag_at, text, false)
 
 
@@ -572,13 +584,19 @@ func release(_p: Vector2) -> void:
 		else:
 			main.set_status(main.T("godot-gd-trajeto-nao_curvou", [tr.last_error()]))
 		return
+	var held := (pr.get("presas", PackedStringArray()) as PackedStringArray).size()
+	var alone := Input.is_key_pressed(KEY_ALT)
 	if sel_nodes.size() > 1 and int(pr["index"]) in sel_nodes:
 		ok = tr.deslocar(name, path, sel_nodes, _drag_at - from)
+	elif alone:
+		ok = tr.por_no_solto(name, path, int(pr["index"]), _drag_at)
 	else:
 		ok = tr.por_no(name, path, int(pr["index"]), _drag_at)
 	if ok:
 		main.after_edit()
 		_status_node()
+		if held > 0 and not alone:
+			main.set_status(main.T("godot-gd-trajeto-no_movido_com_pontas", [name, int(pr["index"]) + 1, held]))
 	else:
 		main.set_status(main.T("godot-gd-trajeto-nao_moveu", [tr.last_error()]))
 
