@@ -1854,14 +1854,14 @@ godot-gd-trajeto-clique_no_chao_para_por-2 = Click the floor to place nodes; the
 godot-gd-trajeto-altura_do_proximo_no_m = Height of the next node (m)
 godot-gd-trajeto-inclinacao_fixa_no_proximo_trecho = Fixed slope on the next segment
 godot-gd-trajeto-raio_das_curvas_m_0 = Curve radius (m; 0 = corner)
-godot-gd-trajeto-largura_do_caminho_m = Path width (m)
+godot-gd-trajeto-largura_do_caminho_m = Route width (m)
 godot-gd-trajeto-esteira_s_desenhada_s_caminho =
     { $p1 } { $p1 ->
         [one] drawn conveyor
        *[other] drawn conveyors
     }, { $p2 } { $p2 ->
-        [one] path
-       *[other] paths
+        [one] floor route
+       *[other] floor routes
     }.
 godot-gd-trajeto-maior_inclinacao_maximo = Steepest slope { $p1 }° (maximum { $p2 }°).
 godot-gd-trajeto-girar_graus_anti_horario = Rotate (degrees; + counterclockwise)

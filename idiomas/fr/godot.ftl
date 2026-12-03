@@ -1857,14 +1857,14 @@ godot-gd-trajeto-clique_no_chao_para_por-2 = Cliquez sur le sol pour poser les n
 godot-gd-trajeto-altura_do_proximo_no_m = Hauteur du prochain nœud (m)
 godot-gd-trajeto-inclinacao_fixa_no_proximo_trecho = Pente fixe sur le prochain tronçon
 godot-gd-trajeto-raio_das_curvas_m_0 = Rayon des courbes (m ; 0 = angle vif)
-godot-gd-trajeto-largura_do_caminho_m = Largeur du chemin (m)
+godot-gd-trajeto-largura_do_caminho_m = Largeur du tracé (m)
 godot-gd-trajeto-esteira_s_desenhada_s_caminho =
     { $p1 } { $p1 ->
         [one] convoyeur dessiné
        *[other] convoyeurs dessinés
     }, { $p2 } { $p2 ->
-        [one] chemin
-       *[other] chemins
+        [one] tracé au sol
+       *[other] tracés au sol
     }.
 godot-gd-trajeto-maior_inclinacao_maximo = Pente maximale { $p1 }° (maximum { $p2 }°).
 godot-gd-trajeto-girar_graus_anti_horario = Pivoter (degrés ; + sens antihoraire)

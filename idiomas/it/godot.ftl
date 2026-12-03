@@ -1857,14 +1857,14 @@ godot-gd-trajeto-clique_no_chao_para_por-2 = Clicca a terra per mettere i nodi; 
 godot-gd-trajeto-altura_do_proximo_no_m = Altezza del nodo successivo (m)
 godot-gd-trajeto-inclinacao_fixa_no_proximo_trecho = Inclinazione fissa nel tratto successivo
 godot-gd-trajeto-raio_das_curvas_m_0 = Raggio delle curve (m; 0 = spigolo)
-godot-gd-trajeto-largura_do_caminho_m = Larghezza del percorso (m)
+godot-gd-trajeto-largura_do_caminho_m = Larghezza del tracciato (m)
 godot-gd-trajeto-esteira_s_desenhada_s_caminho =
     { $p1 } { $p1 ->
         [one] nastro disegnato
        *[other] nastri disegnati
     }, { $p2 } { $p2 ->
-        [one] percorso
-       *[other] percorsi
+        [one] tracciato a terra
+       *[other] tracciati a terra
     }.
 godot-gd-trajeto-maior_inclinacao_maximo = Inclinazione massima { $p1 }° (limite { $p2 }°).
 godot-gd-trajeto-girar_graus_anti_horario = Ruota (gradi; + antiorario)

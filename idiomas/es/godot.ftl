@@ -1854,14 +1854,14 @@ godot-gd-trajeto-clique_no_chao_para_por-2 = Haga clic en el piso para poner los
 godot-gd-trajeto-altura_do_proximo_no_m = Altura del próximo nodo (m)
 godot-gd-trajeto-inclinacao_fixa_no_proximo_trecho = Inclinación fija en el próximo tramo
 godot-gd-trajeto-raio_das_curvas_m_0 = Radio de las curvas (m; 0 = esquina)
-godot-gd-trajeto-largura_do_caminho_m = Ancho del camino (m)
+godot-gd-trajeto-largura_do_caminho_m = Ancho del trayecto (m)
 godot-gd-trajeto-esteira_s_desenhada_s_caminho =
     { $p1 } { $p1 ->
         [one] cinta dibujada
        *[other] cintas dibujadas
     }, { $p2 } { $p2 ->
-        [one] camino
-       *[other] caminos
+        [one] trayecto en el piso
+       *[other] trayectos en el piso
     }.
 godot-gd-trajeto-maior_inclinacao_maximo = Mayor inclinación { $p1 }° (máximo { $p2 }°).
 godot-gd-trajeto-girar_graus_anti_horario = Girar (grados; + antihorario)

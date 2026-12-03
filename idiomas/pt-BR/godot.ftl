@@ -1854,14 +1854,14 @@ godot-gd-trajeto-clique_no_chao_para_por-2 = Clique no chão para pôr os nós; 
 godot-gd-trajeto-altura_do_proximo_no_m = Altura do próximo nó (m)
 godot-gd-trajeto-inclinacao_fixa_no_proximo_trecho = Inclinação fixa no próximo trecho
 godot-gd-trajeto-raio_das_curvas_m_0 = Raio das curvas (m; 0 = quina)
-godot-gd-trajeto-largura_do_caminho_m = Largura do caminho (m)
+godot-gd-trajeto-largura_do_caminho_m = Largura do trajeto (m)
 godot-gd-trajeto-esteira_s_desenhada_s_caminho =
     { $p1 } { $p1 ->
         [one] esteira desenhada
        *[other] esteiras desenhadas
     }, { $p2 } { $p2 ->
-        [one] caminho
-       *[other] caminhos
+        [one] trajeto no piso
+       *[other] trajetos no piso
     }.
 godot-gd-trajeto-maior_inclinacao_maximo = Maior inclinação { $p1 }° (máximo { $p2 }°).
 godot-gd-trajeto-girar_graus_anti_horario = Girar (graus; + anti-horário)
