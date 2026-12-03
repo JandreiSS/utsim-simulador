@@ -33,7 +33,8 @@ pub const MENU_HEIGHT: f32 = 30.0;
 pub struct BarState {
     /// Editar (true) or Simular.
     pub editing: bool,
-    /// The editor's tool: `selecionar`, `ligar`, `rede`, `corredor`, `zona` or `colocar`.
+    /// The editor's tool: `selecionar`, `ligar`, `rede`, `corredor`, `trajeto`, `zona` or
+    /// `colocar`.
     pub tool: String,
     pub snap: bool,
     pub step: f64,
@@ -819,6 +820,12 @@ fn modes(ui: &mut Ui, s: &BarState, reg: &mut Registry, out: &mut Vec<String>) {
             tx("godot-ui-bar-corredores_de_circulacao_com_faixas"),
         ),
         (
+            "Ferramenta_Trajeto",
+            tx("godot-ui-bar-trajeto"),
+            "trajeto",
+            tx("godot-ui-bar-trajeto_dica"),
+        ),
+        (
             "Ferramenta_Zona",
             tx("godot-ui-bar-zona"),
             "zona",
@@ -835,8 +842,9 @@ fn modes(ui: &mut Ui, s: &BarState, reg: &mut Registry, out: &mut Vec<String>) {
         "ligar" => 1,
         "rede" => 2,
         "corredor" => 3,
-        "zona" => 4,
-        "equipe" => 5,
+        "trajeto" => 4,
+        "zona" => 5,
+        "equipe" => 6,
         _ => 0,
     };
     let labels: Vec<&str> = tools.iter().map(|t| t.1).collect();
@@ -1198,6 +1206,7 @@ mod tests {
             "Ferramenta_Ligar",
             "Ferramenta_Rede",
             "Ferramenta_Corredor",
+            "Ferramenta_Trajeto",
             "Ferramenta_Zona",
             "Ferramenta_Equipe",
             "Botao_Executar",

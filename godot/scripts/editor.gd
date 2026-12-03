@@ -259,6 +259,10 @@ func set_tool(name: String, id := "") -> void:
 		doc().end_drag()
 	_rotate_cursor(false)
 	# The library entries of the belts and paths drawn by nodes arm their own tool.
+	# The Trajeto button and T: the route tool used last (a drawn conveyor at first).
+	if name == "trajeto":
+		name = "colocar"
+		id = trajetos.last_id
 	if name == "colocar" and EditorTrajetos.is_route_tool(id):
 		name = "trajeto"
 		trajetos.start(id)

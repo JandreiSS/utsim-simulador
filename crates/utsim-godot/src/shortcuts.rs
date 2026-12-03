@@ -83,6 +83,7 @@ pub fn key_action(keycode: i64, ctrl: bool, shift: bool, ctx: &KeyContext) -> Op
         Key::L => toggle("ligar"),
         Key::N => toggle("rede"),
         Key::C => toggle("corredor"),
+        Key::T => toggle("trajeto"),
         Key::E => toggle("equipe"),
         Key::Z => toggle("zona"),
         Key::Enter if ctx.tool == "zona" => s("zona_fechar"),
@@ -222,5 +223,19 @@ mod tests {
             act(SPECIAL + 28, false, false, &sim).as_deref(),
             Some("atalhos")
         );
+    }
+
+    #[test]
+    fn t_arms_the_route_tool_and_turns_it_off() {
+        let t = 'T' as i64;
+        assert_eq!(
+            act(t, false, false, &ctx(true, "selecionar")).as_deref(),
+            Some("ferramenta:trajeto")
+        );
+        assert_eq!(
+            act(t, false, false, &ctx(true, "trajeto")).as_deref(),
+            Some("ferramenta:selecionar")
+        );
+        assert_eq!(act(t, false, false, &ctx(false, "selecionar")), None);
     }
 }

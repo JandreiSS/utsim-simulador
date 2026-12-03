@@ -1,5 +1,5 @@
 ## Belts and floor paths drawn by nodes in Editar, the way roads are laid out in a
-## city-builder: the "Esteira desenhada", "Esteira com canaletas" and "Caminho no piso"
+## city-builder: the "Esteira desenhada", "Esteira com canaletas" and "Corredor desenhado"
 ## entries of the library arm the "trajeto" tool. Every edit goes through `UtsimTrajetos`
 ## (`path_godot.rs`, `path_edit.rs`) as a command with undo; the 3D look of the belts and
 ## ramps is the scene's (`trajeto_malha.gd`).
@@ -74,6 +74,8 @@ var end_port := {}
 ## Height of the next node and radius of the next corner.
 var draw_z := BELT_HEIGHT
 var new_radius := 0.0
+## The route tool used last: the Trajeto button and T arm it again.
+var last_id := BELT_SIMPLE
 var path_width := 1.2
 ## Distance (m) of a parallel route; positive is to the left of the way.
 var parallel_dist := 1.0
@@ -155,6 +157,7 @@ func is_path() -> bool:
 ## Arms the tool for library entry `id`.
 func start(id: String) -> void:
 	mode = id if id in IDS else BELT_SIMPLE
+	last_id = mode
 	_clear_drawing()
 	draw_z = 0.0 if is_path() else BELT_HEIGHT
 	# Smooth curves by default: the drawing radius starts at the type's minimum.

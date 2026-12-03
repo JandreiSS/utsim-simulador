@@ -27,6 +27,17 @@
 		{"conferir": {"corredores": {"total": 2}}},
 		{"conferir": {"no_trajeto": {"trajeto": "corredor_2", "caminho": true, "indice": 0, "x": 10.3, "y": 0.3}}},
 		{"tecla": "ctrl+z"},
-		{"conferir": {"corredores": {"total": 1}}}
+		{"conferir": {"corredores": {"total": 1}}},
+		{"nota": "O botão Trajeto da faixa e a tecla T armam a última ferramenta de trajeto usada (aqui, o Corredor desenhado); T de novo volta ao Selecionar."},
+		{"conferir": {"texto": {"controle": "Biblioteca_CaminhoPiso", "contem": "Corredor desenhado"}}},
+		{"clicar": {"controle": "Ferramenta_Selecionar"}},
+		{"conferir": {"ferramenta": "selecionar"}},
+		{"clicar": {"controle": "Ferramenta_Trajeto"}},
+		{"conferir": {"ferramenta": "trajeto", "visivel": ["Trajeto_LarguraCaminho"]}},
+		{"capturar": "g4_trajetos_encaixe_02_botao_trajeto"},
+		{"tecla": "t"},
+		{"conferir": {"ferramenta": "selecionar"}},
+		{"tecla": "t"},
+		{"conferir": {"ferramenta": "trajeto"}}
 	]
 }

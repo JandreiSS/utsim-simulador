@@ -165,6 +165,9 @@ pub fn library_label(id: &str, label: &str) -> String {
         "Separator" => "godot-objeto-separador",
         "Sink" => "godot-objeto-saida",
         "Rack" => "godot-objeto-rack",
+        crate::path_edit::BELT_SIMPLE => "godot-gd-esteira-desenhada",
+        crate::path_edit::BELT_CHANNELED => "godot-gd-esteira-com-canaletas",
+        crate::path_edit::FLOOR_PATH => "godot-gd-caminho-no-piso",
         _ => return utsim_edit::texto::rotulo_de(id, label).to_owned(),
     };
     tx(key).to_owned()
@@ -192,7 +195,11 @@ fn path_tools() -> [PaletteEntry; 3] {
             "Esteira com canaletas",
             "esteira_canaletas",
         ),
-        belt(crate::path_edit::FLOOR_PATH, "Caminho no piso", "caminho"),
+        belt(
+            crate::path_edit::FLOOR_PATH,
+            "Corredor desenhado",
+            "caminho",
+        ),
     ]
 }
 
@@ -1327,11 +1334,11 @@ mod tests {
         assert_eq!(tools.len(), 3);
         definir_nesta_thread(Some(Idioma::PtBr));
         for e in &tools {
-            assert_eq!(utsim_edit::texto::rotulo_paleta(e), e.label);
+            assert_eq!(library_label(e.id, e.label), e.label);
         }
         definir_nesta_thread(Some(Idioma::En));
         for e in &tools {
-            assert_ne!(utsim_edit::texto::rotulo_paleta(e), e.label, "{}", e.id);
+            assert_ne!(library_label(e.id, e.label), e.label, "{}", e.id);
         }
         definir_nesta_thread(None);
     }
