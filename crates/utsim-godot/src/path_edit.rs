@@ -453,6 +453,10 @@ pub struct RouteRow {
     /// pesos dela (vazios fora de `Weighted`).
     pub rule: &'static str,
     pub weights: Vec<f64>,
+    /// A velocidade da esteira (a do campo; `speed` é a equivalente do trajeto).
+    pub belt_speed: f64,
+    /// Por trecho (entre os nós `i` e `i + 1`): o tempo de passagem (s), de nó a nó.
+    pub segment_transit: Vec<f64>,
 }
 
 /// As esteiras desenhadas sem o resto da linha do painel (nome, posição e trajeto): o
@@ -494,6 +498,22 @@ pub fn routes(model: &Model) -> Vec<RouteRow> {
             let line = r.line(o.position);
             let length = r.length();
             let v = r.speed(*speed);
+            let mut piece = r.clone();
+            let segment_transit = r
+                .nodes
+                .windows(2)
+                .map(|w| {
+                    piece.nodes = w
+                        .iter()
+                        .map(|n| PathNode {
+                            at: n.at,
+                            radius: None,
+                        })
+                        .collect();
+                    let (l, sv) = (piece.length(), piece.speed(*speed));
+                    if sv > 0.0 { l / sv } else { 0.0 }
+                })
+                .collect();
             Some(RouteRow {
                 name: o.name.clone(),
                 style: r.style,
@@ -516,6 +536,8 @@ pub fn routes(model: &Model) -> Vec<RouteRow> {
                 inputs,
                 rule: crate::schema::output_id(&o.output),
                 weights,
+                belt_speed: *speed,
+                segment_transit,
             })
         })
         .collect()
@@ -990,6 +1012,81 @@ impl Editor {
             &crate::schema::Value::Text(crate::ron_text::floats(&w)),
             &[],
         )
+    }
+
+    /// O comprimento do trecho entre os nós `index` e `index + 1` (3D, de nó a nó): o nó
+    /// `index + 1` anda na direção do trecho, e os nós depois dele vão junto, com as
+    /// pontas presas a eles. A inclinação do trecho fica. Um passo de desfazer.
+    pub fn set_segment_length(
+        &mut self,
+        name: &str,
+        path: bool,
+        index: usize,
+        length: f64,
+    ) -> Result<(), String> {
+        let (Some(u), Some(v)) = (
+            self.node_abs(name, path, index),
+            self.node_abs(name, path, index + 1),
+        ) else {
+            return Err(tx("godot-path-edit-nao_ha_trecho_depois_do").into());
+        };
+        if !(length.is_finite() && length >= 0.01) {
+            return Err(tx("godot-path-edit-comprimento_do_trecho_invalido").into());
+        }
+        let dv = [v[0] - u[0], v[1] - u[1], v[2] - u[2]];
+        let now = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]).sqrt();
+        if now < 1e-6 {
+            return Err(tx("godot-path-edit-trecho_sem_comprimento").into());
+        }
+        let k = length / now - 1.0;
+        let d = [dv[0] * k, dv[1] * k, dv[2] * k];
+        let mut after = Vec::new();
+        let mut i = index + 1;
+        while self.node_abs(name, path, i).is_some() {
+            after.push(i);
+            i += 1;
+        }
+        self.nudge_route_nodes(name, path, &after, d)
+    }
+
+    /// A velocidade da esteira desenhada `name` (o campo Velocidade das Propriedades).
+    pub fn set_belt_speed(&mut self, name: &str, speed: f64) -> Result<(), String> {
+        self.route_of(name)?;
+        if !(speed.is_finite() && speed > 0.0) {
+            return Err(tx("godot-path-edit-velocidade_invalida").into());
+        }
+        self.set_property(name, "speed", &crate::schema::Value::Float(speed), &[])
+    }
+
+    /// A velocidade só do trecho entre os nós `index` e `index + 1` da esteira `name`:
+    /// ela é dividida nas pontas do trecho que são nós do meio, e o pedaço do trecho fica
+    /// com a velocidade nova (o motor tem uma velocidade por esteira). Um passo de
+    /// desfazer; devolve o nome do pedaço.
+    pub fn set_segment_speed(
+        &mut self,
+        name: &str,
+        index: usize,
+        speed: f64,
+    ) -> Result<String, String> {
+        let n = self.route_of(name)?.1.nodes.len();
+        if index + 1 >= n {
+            return Err(tx("godot-path-edit-nao_ha_trecho_depois_do").into());
+        }
+        if !(speed.is_finite() && speed > 0.0) {
+            return Err(tx("godot-path-edit-velocidade_invalida").into());
+        }
+        self.group(|e| {
+            if index + 2 < n {
+                e.split_route(name, index + 1)?;
+            }
+            let piece = if index > 0 {
+                e.split_route(name, index)?
+            } else {
+                name.to_string()
+            };
+            e.set_belt_speed(&piece, speed)?;
+            Ok(piece)
+        })
     }
 
     /// Move o trajeto inteiro por `d` (m; a altura também). Na esteira, muda só a posição
@@ -2638,5 +2735,91 @@ mod tests {
         assert_eq!(r2.inputs, 2);
         assert_eq!(r2.nodes[0], [5.0, 0.0, 0.8]);
         assert_eq!(rows.iter().find(|r| r.name == main).unwrap().nodes.len(), 2);
+    }
+
+    /// The length of a segment: the node after it goes along the segment's direction and
+    /// the rest of the route follows, the grade stays; the next belt's start comes along.
+    #[test]
+    fn the_length_of_a_segment_moves_the_nodes_after_it() {
+        let mut e = Editor::new("t");
+        let a = belt(&mut e, &[[0.0, 0.0, 0.8], [4.0, 0.0, 0.8], [4.0, 3.0, 0.8]]);
+        let b = e
+            .add_belt_route(
+                BELT_SIMPLE,
+                &[[4.0, 3.0, 0.8], [8.0, 3.0, 0.8]],
+                &[],
+                Some(&a),
+                None,
+            )
+            .unwrap();
+        e.set_segment_length(&a, false, 0, 6.0).unwrap();
+        let rows = routes(e.model());
+        let ra = rows.iter().find(|r| r.name == a).unwrap();
+        assert_eq!(
+            ra.nodes,
+            vec![[0.0, 0.0, 0.8], [6.0, 0.0, 0.8], [6.0, 3.0, 0.8]]
+        );
+        let rb = rows.iter().find(|r| r.name == b).unwrap();
+        assert_eq!(rb.nodes[0], [6.0, 3.0, 0.8]);
+        assert_eq!(rb.nodes[1], [8.0, 3.0, 0.8]);
+        // Sloped: the grade stays.
+        let c = belt(&mut e, &[[0.0, 10.0, 0.0], [3.0, 10.0, 4.0]]);
+        e.set_segment_length(&c, false, 0, 10.0).unwrap();
+        let rc = routes(e.model()).into_iter().find(|r| r.name == c).unwrap();
+        let q = rc.nodes[1];
+        assert!(
+            (q[0] - 6.0).abs() < 1e-6 && (q[2] - 8.0).abs() < 1e-6,
+            "{q:?}"
+        );
+        assert!(e.set_segment_length(&c, false, 1, 2.0).is_err());
+        assert!(e.set_segment_length(&c, false, 0, 0.0).is_err());
+        // One undo step.
+        e.doc.undo();
+        let rc = routes(e.model()).into_iter().find(|r| r.name == c).unwrap();
+        assert_eq!(rc.nodes[1], [3.0, 10.0, 4.0]);
+    }
+
+    /// The speed of a segment splits the belt at the segment's ends and gives the piece
+    /// the new speed; the passage time of each segment is in the route's row.
+    #[test]
+    fn the_speed_of_a_segment_splits_the_belt_around_it() {
+        let mut e = Editor::new("t");
+        let a = belt(
+            &mut e,
+            &[
+                [0.0, 0.0, 0.8],
+                [4.0, 0.0, 0.8],
+                [8.0, 0.0, 0.8],
+                [12.0, 0.0, 0.8],
+            ],
+        );
+        let r = routes(e.model()).into_iter().find(|r| r.name == a).unwrap();
+        assert_eq!(r.segment_transit.len(), 3);
+        let v = r.belt_speed;
+        assert!((r.segment_transit[1] - 4.0 / v).abs() < 1e-9);
+        let piece = e.set_segment_speed(&a, 1, 2.0 * v).unwrap();
+        let rows = routes(e.model());
+        assert_eq!(rows.len(), 3);
+        let p = rows.iter().find(|r| r.name == piece).unwrap();
+        assert_eq!(p.nodes, vec![[4.0, 0.0, 0.8], [8.0, 0.0, 0.8]]);
+        assert!((p.belt_speed - 2.0 * v).abs() < 1e-9);
+        assert!((p.segment_transit[0] - 2.0 / v).abs() < 1e-9);
+        let first = rows.iter().find(|r| r.name == a).unwrap();
+        assert_eq!(first.nodes.len(), 2);
+        assert!((first.belt_speed - v).abs() < 1e-9);
+        assert_eq!(first.outputs, vec![piece.clone()]);
+        assert_eq!(p.outputs.len(), 1);
+        // The first segment: only one split, the piece keeps the name.
+        let mut e2 = Editor::new("t");
+        let b = belt(
+            &mut e2,
+            &[[0.0, 0.0, 0.8], [4.0, 0.0, 0.8], [8.0, 0.0, 0.8]],
+        );
+        assert_eq!(e2.set_segment_speed(&b, 0, 0.5).unwrap(), b);
+        assert_eq!(routes(e2.model()).len(), 2);
+        assert!(e2.set_segment_speed(&b, 0, 0.0).is_err());
+        // One undo step.
+        e.doc.undo();
+        assert_eq!(routes(e.model()).len(), 1);
     }
 }

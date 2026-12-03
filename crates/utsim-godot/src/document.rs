@@ -811,9 +811,11 @@ impl Editor {
         } else {
             command
         };
-        let key = path
-            .starts_with("visual.")
-            .then(|| format!("aparencia:{}", all.join(",")));
+        // Inside a group (`Editor::group`), the edit joins the group's undo step.
+        let key = self.group.clone().or_else(|| {
+            path.starts_with("visual.")
+                .then(|| format!("aparencia:{}", all.join(",")))
+        });
         self.doc.apply_coalescing(command, key.as_deref())
     }
 

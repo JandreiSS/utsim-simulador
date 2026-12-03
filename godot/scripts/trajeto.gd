@@ -1010,6 +1010,7 @@ func panel() -> Array:
 		rows.append({"kind": "choice", "name": "Trajeto_Acionamento", "label": main.T("godot-gd-trajeto-acionamento"), "items": [[main.T("godot-gd-motorizada"), "motorizada"], [main.T("godot-gd-roletes-gravidade"), "gravidade"], [main.T("godot-gd-calha"), "calha"]], "value": r["drive"], "action": "trajeto_acionamento"})
 		rows.append({"kind": "button", "name": "Trajeto_Inverter", "text": main.T("godot-gd-trajeto-inverter_o_sentido"), "action": "trajeto_inverter"})
 		rows.append({"kind": "number", "name": "Trajeto_Largura", "label": main.T("godot-gd-trajeto-largura_m"), "value": snappedf(float(r["width"]), 0.001), "min": 0.1, "max": 3.0, "step": 0.05, "action": "trajeto_largura"})
+		rows.append({"kind": "number", "name": "Trajeto_Velocidade", "label": main.T("godot-gd-trajeto-velocidade_m_s"), "value": snappedf(float(r["belt_speed"]), 0.001), "min": 0.001, "max": 100.0, "step": 0.05, "action": "trajeto_velocidade"})
 		_divert_rows(rows, r)
 	if sel_nodes.size() == 1:
 		var i := sel_nodes[0]
@@ -1022,6 +1023,17 @@ func panel() -> Array:
 			rows.append({"kind": "number", "name": "Trajeto_Raio", "label": main.T("godot-gd-trajeto-raio_da_curva_m_0"), "value": snappedf(rs[i], 0.001), "min": 0.0, "max": 100.0, "step": 0.05, "action": "trajeto_raio"})
 			if not sel_path:
 				rows.append({"kind": "button", "name": "Trajeto_Dividir", "text": main.T("godot-gd-trajeto-dividir_a_esteira_neste_no"), "action": "trajeto_dividir"})
+	elif _segment() >= 0:
+		var k := _segment()
+		rows.append({"kind": "section", "text": main.T("godot-gd-trajeto-trecho-n", [k + 1, k + 2])})
+		rows.append({"kind": "number", "name": "Trajeto_ComprimentoTrecho", "label": main.T("godot-gd-trajeto-comprimento-trecho"), "value": snappedf(nodes[k].distance_to(nodes[k + 1]), 0.001), "min": 0.01, "max": 10000.0, "step": 0.01, "action": "trajeto_comprimento_trecho"})
+		if not sel_path:
+			var times: PackedFloat64Array = r["segment_transit"]
+			if k < times.size():
+				rows.append({"kind": "info", "name": "Trajeto_PassagemTrecho", "text": main.T("godot-gd-trajeto-passagem-trecho", [_num(times[k], 1)])})
+			rows.append({"kind": "number", "name": "Trajeto_VelocidadeTrecho", "label": main.T("godot-gd-trajeto-velocidade-trecho"), "value": snappedf(float(r["belt_speed"]), 0.001), "min": 0.001, "max": 100.0, "step": 0.05, "action": "trajeto_velocidade_trecho"})
+			if nodes.size() > 2:
+				rows.append({"kind": "help", "text": main.T("godot-gd-trajeto-velocidade-trecho-ajuda")})
 	elif sel_nodes.size() > 1:
 		rows.append({"kind": "section", "text": main.T("godot-gd-trajeto-nos_selecionados", [sel_nodes.size()])})
 	if sel_nodes.size() > 1 or sel_nodes.is_empty():
@@ -1143,6 +1155,13 @@ func _draw_branches(e: EditorUtsim) -> int:
 
 ## The range of nodes the level and constant-slope buttons act on: the selected ones, or
 ## the whole route.
+## The segment the two selected neighbouring nodes make (its first node), -1 when none.
+func _segment() -> int:
+	if sel_nodes.size() == 2 and absi(sel_nodes[0] - sel_nodes[1]) == 1:
+		return mini(sel_nodes[0], sel_nodes[1])
+	return -1
+
+
 func _span() -> Array:
 	var r := _route(sel_name, sel_path)
 	var n := (r["nodes"] as PackedVector3Array).size()
@@ -1233,6 +1252,22 @@ func form(what: String, value: String) -> void:
 			ok = tr.por_acionamento(sel_name, value)
 		"trajeto_largura":
 			ok = tr.por_largura(sel_name, v)
+		"trajeto_velocidade":
+			ok = tr.por_velocidade(sel_name, v)
+		"trajeto_comprimento_trecho":
+			if _segment() < 0:
+				return
+			ok = tr.por_comprimento_trecho(sel_name, sel_path, _segment(), v)
+		"trajeto_velocidade_trecho":
+			if _segment() < 0 or sel_path or absf(v - float(r["belt_speed"])) < 1e-9:
+				return
+			var piece: String = tr.velocidade_trecho(sel_name, _segment(), v)
+			ok = piece != ""
+			if ok:
+				main.after_edit()
+				_select(piece, false, PackedInt32Array([0, 1]))
+				main.set_status(main.T("godot-gd-trajeto-trecho-com-velocidade", [piece, _num(v)]))
+				return
 		"trajeto_nivelar":
 			var s := _span()
 			ok = tr.nivelar(sel_name, sel_path, s[0], s[1], v)

@@ -57,6 +57,8 @@ fn route_dict(r: &RouteRow) -> VarDictionary {
     put(&mut d, "inputs", r.inputs as i64);
     put(&mut d, "rule", GString::from(r.rule));
     put(&mut d, "weights", floats(&r.weights));
+    put(&mut d, "belt_speed", r.belt_speed);
+    put(&mut d, "segment_transit", floats(&r.segment_transit));
     d
 }
 
@@ -463,6 +465,38 @@ impl UtsimTrajetos {
         let n = name.to_string();
         self.edit(|e| e.set_divert_weight(&n, k.max(0) as usize, weight))
             .is_some()
+    }
+
+    /// O comprimento do trecho entre os nós `index` e `index + 1`: os nós depois dele
+    /// andam na direção do trecho.
+    #[func]
+    fn por_comprimento_trecho(
+        &mut self,
+        name: GString,
+        path: bool,
+        index: i64,
+        length: f64,
+    ) -> bool {
+        let n = name.to_string();
+        self.edit(|e| e.set_segment_length(&n, path, index.max(0) as usize, length))
+            .is_some()
+    }
+
+    /// A velocidade da esteira `name`.
+    #[func]
+    fn por_velocidade(&mut self, name: GString, speed: f64) -> bool {
+        let n = name.to_string();
+        self.edit(|e| e.set_belt_speed(&n, speed)).is_some()
+    }
+
+    /// A velocidade só do trecho `index` da esteira `name` (ela é dividida nas pontas do
+    /// trecho); devolve o nome do pedaço ("" se não deu).
+    #[func]
+    fn velocidade_trecho(&mut self, name: GString, index: i64, speed: f64) -> GString {
+        let n = name.to_string();
+        self.edit(|e| e.set_segment_speed(&n, index.max(0) as usize, speed))
+            .map(|s| GString::from(s.as_str()))
+            .unwrap_or_default()
     }
 
     /// `por_no` sem levar as pontas presas (Alt ao arrastar): o nó se solta delas.
