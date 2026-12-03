@@ -152,6 +152,8 @@ func start(id: String) -> void:
 	mode = id if id in IDS else BELT_SIMPLE
 	_clear_drawing()
 	draw_z = 0.0 if is_path() else BELT_HEIGHT
+	# Smooth curves by default: the drawing radius starts at the type's minimum.
+	new_radius = tr.raio_minimo(is_path())
 	sync()
 	main.set_status(main.T("godot-gd-trajeto-clique_no_chao_para_por", [_label(mode)]))
 
@@ -992,6 +994,14 @@ func panel() -> Array:
 	rows.append({"kind": "info", "name": "Trajeto_Inclinacao", "text": main.T("godot-gd-trajeto-maior_inclinacao_maximo", [_num(float(r["max_degrees"]), 1), _num(float(r["limit"]), 1)])})
 	if r["too_steep"]:
 		rows.append({"kind": "warning", "name": "Trajeto_Ingreme", "text": main.T("godot-gd-trajeto-acima-maximo") if not sel_path else main.T("godot-gd-trajeto-rampa-ingreme")})
+	var tight: PackedInt32Array = r.get("tight", PackedInt32Array())
+	if not tight.is_empty():
+		var at := PackedStringArray()
+		for i in tight:
+			at.append(str(i + 1))
+		rows.append({"kind": "warning", "name": "Trajeto_CurvaFechada", "text": main.T("godot-gd-trajeto-curva-fechada", [", ".join(at), _num(float(r["min_radius"]))])})
+	if nodes.size() > 2:
+		rows.append({"kind": "button", "name": "Trajeto_Arredondar", "text": main.T("godot-gd-trajeto-arredondar-quinas"), "action": "trajeto_arredondar"})
 	rows.append({"kind": "number", "name": "Trajeto_GiroGraus", "label": main.T("godot-gd-trajeto-girar_graus_anti_horario"), "value": turn_deg, "min": -360.0, "max": 360.0, "step": 1.0, "action": "trajeto_giro_graus"})
 	rows.append({"kind": "button", "name": "Trajeto_Girar", "text": main.T("godot-gd-trajeto-girar_o_trajeto"), "action": "trajeto_girar"})
 	rows.append({"kind": "button", "name": "Trajeto_GirarEsq", "text": main.T("godot-gd-trajeto-girar_15_anti_horario_r"), "action": "trajeto_girar_esq"})
@@ -1254,6 +1264,14 @@ func form(what: String, value: String) -> void:
 			ok = tr.por_largura(sel_name, v)
 		"trajeto_velocidade":
 			ok = tr.por_velocidade(sel_name, v)
+		"trajeto_arredondar":
+			var k: int = tr.arredondar_quinas(sel_name, sel_path, maxf(new_radius, float(r["min_radius"])))
+			ok = k >= 0
+			if ok:
+				if k > 0:
+					main.after_edit()
+				main.set_status(main.T("godot-gd-trajeto-quinas-arredondadas", [k, sel_name]))
+				return
 		"trajeto_comprimento_trecho":
 			if _segment() < 0:
 				return
@@ -1529,7 +1547,7 @@ func _draw_drawing(e: EditorUtsim) -> void:
 		rs.append(0.0)
 		if new_radius > 0.0 and rs.size() >= 3:
 			rs[rs.size() - 2] = new_radius
-	var draft: Dictionary = tr.rascunho(pts, rs)
+	var draft: Dictionary = tr.rascunho(pts, rs, is_path())
 	var line: PackedVector3Array = draft["line"]
 	var steep := false
 	var text := ""
@@ -1541,9 +1559,14 @@ func _draw_drawing(e: EditorUtsim) -> void:
 		text += "\n" + main.T("godot-gd-trajeto-leitura-total", [_num(float(draft["length"])), _num((cursor as Vector3).y)])
 		if steep:
 			text += "\n" + main.T("godot-gd-trajeto-leitura-acima", [_num(float(pv["limit"]), 1)])
+		# The corner being made (at the last node put) tighter than the type's minimum.
+		var tight: PackedInt32Array = draft["tight"]
+		var k := tight.find(pts.size() - 2)
+		if k >= 0:
+			text += "\n" + main.T("godot-gd-trajeto-leitura-curva-fechada", [_num((draft["tight_radii"] as PackedFloat64Array)[k]), _num(tr.raio_minimo(is_path()))])
 		if typed != "":
 			text = main.T("godot-gd-trajeto-leitura-digitado", [typed]) + "\n" + text
-		_readout_at(cursor, text, steep)
+		_readout_at(cursor, text, steep or k >= 0)
 	else:
 		_readout.visible = false
 	var color := STEEP if steep else DRAWING

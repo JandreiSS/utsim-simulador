@@ -81,6 +81,65 @@ pub struct Snap {
 /// Até quantos metros duas pontas contam como a mesma, para juntar trajetos.
 pub const JOIN_TOL: f64 = 0.05;
 
+/// Raio mínimo de curva de uma esteira desenhada (m): abaixo dele, o painel e a leitura
+/// avisam. É também o raio de desenho de partida.
+pub const BELT_MIN_RADIUS: f64 = 0.8;
+/// Raio mínimo de curva de um caminho no piso (m).
+pub const PATH_MIN_RADIUS: f64 = 0.5;
+/// Abaixo desta virada (graus), o nó não faz curva.
+const TURN_DEG: f64 = 1.0;
+
+/// O raio mínimo de curva de um caminho (`path`) ou de uma esteira.
+pub fn min_radius(path: bool) -> f64 {
+    if path {
+        PATH_MIN_RADIUS
+    } else {
+        BELT_MIN_RADIUS
+    }
+}
+
+/// Quanto o trajeto vira no nó `i` (graus, em planta); 0 nas pontas.
+fn turn_deg(nodes: &[PathNode], i: usize) -> f64 {
+    if i == 0 || i + 1 >= nodes.len() {
+        return 0.0;
+    }
+    let (a, b, c) = (nodes[i - 1].at, nodes[i].at, nodes[i + 1].at);
+    let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
+    if u[0].hypot(u[1]) < 1e-9 || v[0].hypot(v[1]) < 1e-9 {
+        return 0.0;
+    }
+    (u[0] * v[1] - u[1] * v[0])
+        .atan2(u[0] * v[0] + u[1] * v[1])
+        .abs()
+        .to_degrees()
+}
+
+/// O raio que o nó `i` usa: o pedido, reduzido quando não cabe; 0 na quina viva.
+fn used_radius(nodes: &[PathNode], i: usize) -> f64 {
+    utsim_nav::path3d::fillet(nodes, i).map_or(0.0, |f| f.radius)
+}
+
+/// O maior raio que cabe no nó `i` (o arco não passa da metade de nenhum dos dois
+/// trechos); 0 onde não há curva possível.
+pub fn fitting_radius(nodes: &[PathNode], i: usize) -> f64 {
+    if i == 0 || i + 1 >= nodes.len() {
+        return 0.0;
+    }
+    let mut big = nodes.to_vec();
+    big[i].radius = Some(1e9);
+    used_radius(&big, i)
+}
+
+/// Os nós do meio onde o trajeto vira numa curva mais fechada que `min` (a quina viva
+/// também): `(índice, raio usado)`.
+pub fn tight_corners(nodes: &[PathNode], min: f64) -> Vec<(usize, f64)> {
+    (1..nodes.len().saturating_sub(1))
+        .filter(|&i| turn_deg(nodes, i) > TURN_DEG)
+        .map(|i| (i, used_radius(nodes, i)))
+        .filter(|(_, r)| *r < min - 1e-6)
+        .collect()
+}
+
 fn d2(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
 }
@@ -457,6 +516,8 @@ pub struct RouteRow {
     pub belt_speed: f64,
     /// Por trecho (entre os nós `i` e `i + 1`): o tempo de passagem (s), de nó a nó.
     pub segment_transit: Vec<f64>,
+    /// Os nós com curva mais fechada que [`BELT_MIN_RADIUS`] e o raio que usam.
+    pub tight: Vec<(usize, f64)>,
 }
 
 /// As esteiras desenhadas sem o resto da linha do painel (nome, posição e trajeto): o
@@ -538,6 +599,7 @@ pub fn routes(model: &Model) -> Vec<RouteRow> {
                 weights,
                 belt_speed: *speed,
                 segment_transit,
+                tight: tight_corners(&r.nodes, BELT_MIN_RADIUS),
             })
         })
         .collect()
@@ -1168,6 +1230,56 @@ impl Editor {
                 n.radius = (radius > 0.0).then_some(round_mm(radius));
             }
         })
+    }
+
+    /// Arredonda as quinas do trajeto: em cada nó do meio onde ele vira, o raio passa a
+    /// ser o maior que cabe, até `radius` (a curva que já é mais aberta fica). Um passo de
+    /// desfazer; devolve quantos nós mudaram.
+    pub fn round_corners(&mut self, name: &str, path: bool, radius: f64) -> Result<usize, String> {
+        if !(radius.is_finite() && radius > 0.0) {
+            return Err(tx("godot-path-edit-o_raio_deve_ser_um").into());
+        }
+        let nodes: Vec<PathNode> = if path {
+            self.model()
+                .aisles
+                .iter()
+                .find(|a| a.name == name)
+                .map(|a| a.nodes())
+                .ok_or_else(|| {
+                    fx(
+                        "godot-path-edit-nao_existe_o_caminho",
+                        &[("name", vx(&name))],
+                    )
+                })?
+        } else {
+            self.route_of(name)?.1.nodes
+        };
+        let set: Vec<(usize, f64)> = (1..nodes.len().saturating_sub(1))
+            .filter(|&i| turn_deg(&nodes, i) > TURN_DEG)
+            .filter_map(|i| {
+                let r = round_mm(radius.min(fitting_radius(&nodes, i)));
+                (r > used_radius(&nodes, i) + 1e-3).then_some((i, r))
+            })
+            .collect();
+        if set.is_empty() {
+            return Ok(0);
+        }
+        if path {
+            self.edit_path(name, |a| {
+                for (i, r) in &set {
+                    a.set_radius(*i, *r);
+                }
+            })?;
+        } else {
+            self.edit_route(name, |r, _| {
+                for (i, v) in &set {
+                    if let Some(n) = r.nodes.get_mut(*i) {
+                        n.radius = Some(*v);
+                    }
+                }
+            })?;
+        }
+        Ok(set.len())
     }
 
     /// Curva o trecho que sai do nó `index` (a alça do meio dele arrastada até `p`): um nó
@@ -2821,5 +2933,57 @@ mod tests {
         // One undo step.
         e.doc.undo();
         assert_eq!(routes(e.model()).len(), 1);
+    }
+
+    /// A corner tighter than the minimum radius (a sharp one too) is listed with the radius
+    /// it uses; rounding the corners puts the largest radius that fits, up to the one asked.
+    #[test]
+    fn tight_corners_are_listed_and_rounded() {
+        let mut e = Editor::new("t");
+        // A sharp corner at node 1, and node 2 between short segments (0,6 m on each side).
+        let a = belt(
+            &mut e,
+            &[
+                [0.0, 0.0, 0.8],
+                [5.0, 0.0, 0.8],
+                [5.0, 0.6, 0.8],
+                [5.6, 0.6, 0.8],
+                [5.6, 5.0, 0.8],
+            ],
+        );
+        let r = routes(e.model()).into_iter().find(|r| r.name == a).unwrap();
+        assert_eq!(
+            r.tight.iter().map(|t| t.0).collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
+        assert!(r.tight.iter().all(|t| t.1 == 0.0));
+        let n = e.round_corners(&a, false, 2.0).unwrap();
+        assert_eq!(n, 3);
+        let r = routes(e.model()).into_iter().find(|r| r.name == a).unwrap();
+        // A right angle: the tangent is the radius, at most half of 0,6 m.
+        assert!((r.radii[1] - 0.3).abs() < 1e-9, "{:?}", r.radii);
+        assert!((r.radii[2] - 0.3).abs() < 1e-9, "{:?}", r.radii);
+        // Still tighter than 0,8 m: the segments are too short.
+        assert_eq!(r.tight.len(), 3);
+        // Nothing more fits: nothing changes.
+        assert_eq!(e.round_corners(&a, false, 2.0).unwrap(), 0);
+        assert!(e.round_corners(&a, false, 0.0).is_err());
+        // Room enough: the radius asked, and no warning.
+        let b = belt(
+            &mut e,
+            &[[0.0, 10.0, 0.8], [5.0, 10.0, 0.8], [5.0, 15.0, 0.8]],
+        );
+        assert_eq!(e.round_corners(&b, false, BELT_MIN_RADIUS).unwrap(), 1);
+        let r = routes(e.model()).into_iter().find(|r| r.name == b).unwrap();
+        assert_eq!(r.radii[1], BELT_MIN_RADIUS);
+        assert!(r.tight.is_empty());
+        // A straight node is not a corner.
+        let c = belt(
+            &mut e,
+            &[[0.0, 20.0, 0.8], [5.0, 20.0, 0.8], [9.0, 20.0, 0.8]],
+        );
+        let r = routes(e.model()).into_iter().find(|r| r.name == c).unwrap();
+        assert!(r.tight.is_empty());
+        assert_eq!(e.round_corners(&c, false, 1.0).unwrap(), 0);
     }
 }

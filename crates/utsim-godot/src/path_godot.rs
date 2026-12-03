@@ -59,6 +59,20 @@ fn route_dict(r: &RouteRow) -> VarDictionary {
     put(&mut d, "weights", floats(&r.weights));
     put(&mut d, "belt_speed", r.belt_speed);
     put(&mut d, "segment_transit", floats(&r.segment_transit));
+    put(
+        &mut d,
+        "tight",
+        r.tight
+            .iter()
+            .map(|t| t.0 as i32)
+            .collect::<PackedInt32Array>(),
+    );
+    put(
+        &mut d,
+        "tight_radii",
+        r.tight.iter().map(|t| t.1).collect::<PackedFloat64Array>(),
+    );
+    put(&mut d, "min_radius", pe::BELT_MIN_RADIUS);
     d
 }
 
@@ -98,6 +112,21 @@ fn paths(model: &Model) -> VarArray {
             put(&mut d, "max_degrees", worst);
             put(&mut d, "limit", limit);
             put(&mut d, "too_steep", worst > limit + 1e-9);
+            let tight = pe::tight_corners(&a.nodes(), pe::PATH_MIN_RADIUS);
+            put(
+                &mut d,
+                "tight",
+                tight
+                    .iter()
+                    .map(|t| t.0 as i32)
+                    .collect::<PackedInt32Array>(),
+            );
+            put(
+                &mut d,
+                "tight_radii",
+                tight.iter().map(|t| t.1).collect::<PackedFloat64Array>(),
+            );
+            put(&mut d, "min_radius", pe::PATH_MIN_RADIUS);
             d.to_variant()
         })
         .collect()
@@ -260,7 +289,11 @@ impl UtsimTrajetos {
     /// A linha real (curvas amostradas) de um trajeto em desenho e o seu comprimento:
     /// `{line, length}`.
     #[func]
-    fn rascunho(points: PackedVector3Array, radii: PackedFloat64Array) -> VarDictionary {
+    fn rascunho(
+        points: PackedVector3Array,
+        radii: PackedFloat64Array,
+        path: bool,
+    ) -> VarDictionary {
         let p = pts(&points);
         let r = radii.as_slice().to_vec();
         let nodes: Vec<utsim_model::PathNode> = p
@@ -274,7 +307,36 @@ impl UtsimTrajetos {
         let mut d = VarDictionary::new();
         put(&mut d, "line", line(&utsim_model::trajeto::sample(&nodes)));
         put(&mut d, "length", pe::draft_length(&p, &r));
+        let tight = pe::tight_corners(&nodes, pe::min_radius(path));
+        put(
+            &mut d,
+            "tight",
+            tight
+                .iter()
+                .map(|t| t.0 as i32)
+                .collect::<PackedInt32Array>(),
+        );
+        put(
+            &mut d,
+            "tight_radii",
+            tight.iter().map(|t| t.1).collect::<PackedFloat64Array>(),
+        );
         d
+    }
+
+    /// O raio mínimo de curva (m) de um caminho (`path`) ou de uma esteira.
+    #[func]
+    fn raio_minimo(path: bool) -> f64 {
+        pe::min_radius(path)
+    }
+
+    /// Arredonda as quinas do trajeto (o maior raio que cabe em cada nó do meio, até
+    /// `radius`); devolve quantos nós mudaram (-1 se não deu).
+    #[func]
+    fn arredondar_quinas(&mut self, name: GString, path: bool, radius: f64) -> i64 {
+        let n = name.to_string();
+        self.edit(|e| e.round_corners(&n, path, radius))
+            .map_or(-1, |k| k as i64)
     }
 
     /// As esteiras desenhadas do documento.
