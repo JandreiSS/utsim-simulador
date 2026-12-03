@@ -26,7 +26,7 @@
 ##    real input events (`Input.parse_input_event`), so clicks go through the panels and
 ##    the 3D view as a user's would. Each step is one dictionary:
 ##
-##    - `{"clicar": <alvo>, "shift": false, "duplo": false, "botao": "esquerdo"}`
+##    - `{"clicar": <alvo>, "shift": false, "duplo": false, "alt": false, "botao": "esquerdo"}`
 ##    - `{"arrastar": {"de": <alvo>, "para": <alvo>, "shift": false, "passos": 12}}`
 ##    - `{"mover": <alvo>}` (mouse only)
 ##    - `{"rolar": <alvo>, "vezes": 3, "sentido": "baixo"}` (the mouse wheel over it)
@@ -305,7 +305,7 @@ func _step(s: Dictionary, k: int) -> void:
 			_fail("passo %d: alvo não encontrado: %s" % [k, s["clicar"]])
 			return
 		var button := MOUSE_BUTTON_RIGHT if s.get("botao", "esquerdo") == "direito" else MOUSE_BUTTON_LEFT
-		await _click(p, button, s.get("shift", false), s.get("duplo", false))
+		await _click(p, button, s.get("shift", false), s.get("duplo", false), s.get("alt", false))
 	elif s.has("arrastar"):
 		var d: Dictionary = s["arrastar"]
 		var a = _target(d["de"])
@@ -726,7 +726,7 @@ func _motion(p: Vector2, rel: Vector2, mask: int, shift: bool) -> void:
 	_pos = p
 
 
-func _button(p: Vector2, button: int, pressed: bool, shift: bool, double := false) -> void:
+func _button(p: Vector2, button: int, pressed: bool, shift: bool, double := false, alt := false) -> void:
 	var e := InputEventMouseButton.new()
 	e.position = p
 	e.global_position = p
@@ -734,17 +734,18 @@ func _button(p: Vector2, button: int, pressed: bool, shift: bool, double := fals
 	e.pressed = pressed
 	e.shift_pressed = shift
 	e.double_click = double
+	e.alt_pressed = alt
 	e.button_mask = (1 << (button - 1)) if pressed else 0
 	Input.parse_input_event(e)
 	_pos = p
 
 
-func _click(p: Vector2, button: int, shift: bool, double: bool) -> void:
+func _click(p: Vector2, button: int, shift: bool, double: bool, alt := false) -> void:
 	_motion(p, p - _pos, 0, shift)
 	await _frames(2)
-	_button(p, button, true, shift)
+	_button(p, button, true, shift, false, alt)
 	await _frames(2)
-	_button(p, button, false, shift)
+	_button(p, button, false, shift, false, alt)
 	await _frames(2)
 	if double:
 		_button(p, button, true, shift, true)

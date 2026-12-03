@@ -50,6 +50,11 @@ const CURVE := Color(1.0, 0.62, 0.20)
 ## The node where a belt splits into several (a divert) and where several meet (a merge).
 const DIVERT := Color(0.95, 0.45, 0.85)
 const MERGE := Color(0.55, 0.65, 1.0)
+## The snap under the cursor while drawing, and the dashed alignment guides.
+const SNAP_MARK := Color(0.35, 1.0, 0.85)
+const GUIDE := Color(0.80, 0.88, 1.0, 0.9)
+## On the grid, a point this near the X or the Y of a node already put lines up with it.
+const ALIGN_METRES := 0.15
 ## Chevrons of a belt's direction: every so many metres, this big, at most so many.
 const ARROW_STEP := 1.5
 const ARROW_SIZE := 0.16
@@ -227,6 +232,42 @@ func _snap(at: Vector3, prev: Variant, skip := "") -> Dictionary:
 	return tr.encaixe(at, main.snap_step(), SNAP_METRES, prev, skip)
 
 
+## The snap of a click or of the cursor while drawing: as `_snap`, but Alt turns it off (the
+## node goes where the mouse is) and, on the grid, a point near the X or the Y of a node
+## already put lines up with it (`guides`: the nodes it lines up with).
+func _snap_draw(at: Vector3, prev: Variant, alt := false) -> Dictionary:
+	if alt or Input.is_key_pressed(KEY_ALT):
+		return {"at": at, "what": "livre", "object": "", "output": -1}
+	var s: Dictionary = _snap(at, prev).duplicate()
+	if s["what"] != "grade" and s["what"] != "livre":
+		return s
+	var q: Vector3 = s["at"]
+	var gx: Variant = null
+	var gz: Variant = null
+	var best_x := ALIGN_METRES
+	var best_z := ALIGN_METRES
+	for n in points:
+		if absf(n.x - q.x) < best_x:
+			best_x = absf(n.x - q.x)
+			gx = n
+		if absf(n.z - q.z) < best_z:
+			best_z = absf(n.z - q.z)
+			gz = n
+	var guides := []
+	if gx != null:
+		q.x = (gx as Vector3).x
+		guides.append(gx)
+	if gz != null:
+		q.z = (gz as Vector3).z
+		guides.append(gz)
+	if guides.is_empty():
+		return s
+	s["at"] = q
+	s["what"] = "alinhado"
+	s["guides"] = guides
+	return s
+
+
 ## The way the route being drawn is going: its last segment, or the route it goes on from.
 func _tangent() -> Variant:
 	if points.size() >= 2:
@@ -380,7 +421,7 @@ func _add_point(p: Vector2) -> void:
 		main.set_status(main.T("godot-gd-trajeto-aponte_para_o_chao_para"))
 		return
 	var prev: Variant = points[points.size() - 1] if not points.is_empty() else null
-	var s := _snap(at, prev)
+	var s := _snap_draw(at, prev, editor._alt)
 	var q: Vector3 = s["at"]
 	# A second click on the last node ends the route.
 	if not points.is_empty() and q.distance_to(points[points.size() - 1]) < 0.05:
@@ -435,6 +476,7 @@ func _what(w: String) -> String:
 		"tangente": "godot-gd-trajeto-encaixe-tangente",
 		"angulo": "godot-gd-trajeto-encaixe-angulo",
 		"grade": "godot-gd-trajeto-encaixe-grade",
+		"alinhado": "godot-gd-trajeto-encaixe-alinhado",
 	}.get(w, "godot-gd-trajeto-encaixe-livre")
 	return main.T(key)
 
@@ -983,6 +1025,7 @@ func panel() -> Array:
 		if is_path():
 			rows.append({"kind": "number", "name": "Trajeto_LarguraCaminho", "label": main.T("godot-gd-trajeto-largura_do_caminho_m"), "value": path_width, "min": 0.6, "max": 10.0, "step": 0.05, "action": "trajeto_largura_caminho"})
 		rows.append({"kind": "info", "name": "Trajeto_Resumo", "text": main.T("godot-gd-trajeto-esteira_s_desenhada_s_caminho", [belts.size(), paths.size()])})
+		rows.append({"kind": "help", "name": "Trajeto_AjudaEncaixe", "text": main.T("godot-gd-trajeto-encaixe-ajuda")})
 		return rows
 	var nodes: PackedVector3Array = r["nodes"]
 	var rs: PackedFloat64Array = r["radii"]
@@ -1518,13 +1561,20 @@ func _draw_drawing(e: EditorUtsim) -> void:
 	if points.is_empty():
 		if not _dragging:
 			_readout.visible = false
+			# Before the first node: where it would snap.
+			var first = _aim(e.mouse)
+			if sel_name == "" and first != null and not main.over_ui(e.mouse):
+				var s0 := _snap_draw(first, null)
+				_snap_mark(e, s0, s0["at"], null)
 		return
 	var pts := PackedVector3Array(points)
 	var rs := PackedFloat64Array(radii)
 	var cursor: Variant = null
+	var sn := {}
 	var at = _aim(e.mouse)
 	if at != null and not main.over_ui(e.mouse):
-		cursor = _snap(at, points[points.size() - 1])["at"]
+		sn = _snap_draw(at, points[points.size() - 1])
+		cursor = sn["at"]
 	if cursor != null and grade_on:
 		cursor = _graded(cursor)
 	_cursor = cursor
@@ -1578,6 +1628,69 @@ func _draw_drawing(e: EditorUtsim) -> void:
 		_handle(e, p, 0.24, DRAWING)
 	if cursor != null:
 		_handle(e, cursor, 0.14, color)
+		_snap_mark(e, sn, cursor, points[points.size() - 1])
+
+
+## The snap under the cursor, drawn by kind: a square on a port, a diamond on a node, a T
+## on a line, a dash along the direction (the previous segment's or the 15° step), a cross
+## on the grid, dashed guides to the nodes it lines up with; nothing when free (Alt).
+func _snap_mark(e: EditorUtsim, s: Dictionary, at: Vector3, prev: Variant) -> void:
+	var c := at + Vector3(0, 0.1, 0)
+	var r := 0.32
+	var w := 0.05
+	match String(s.get("what", "")):
+		"porta":
+			var q := [c + Vector3(r, 0, r), c + Vector3(-r, 0, r), c + Vector3(-r, 0, -r), c + Vector3(r, 0, -r)]
+			for k in 4:
+				e._ribbon(q[k], q[(k + 1) % 4], w, SNAP_MARK)
+		"no", "caminho":
+			var q2 := [c + Vector3(r, 0, 0), c + Vector3(0, 0, r), c + Vector3(-r, 0, 0), c + Vector3(0, 0, -r)]
+			for k in 4:
+				e._ribbon(q2[k], q2[(k + 1) % 4], w, SNAP_MARK)
+		"linha":
+			var cam: Camera3D = main.camera
+			var side := cam.global_transform.basis.x
+			side.y = 0.0
+			side = side.normalized() * r
+			var up := Vector3(-side.z, 0.0, side.x)
+			e._ribbon(c - side + up, c + side + up, w, SNAP_MARK)
+			e._ribbon(c + up, c - up, w, SNAP_MARK)
+		"tangente", "angulo":
+			if prev != null:
+				var d: Vector3 = at - (prev as Vector3)
+				d.y = 0.0
+				if d.length() > 1e-6:
+					d = d.normalized()
+					e._ribbon(c - d * r * 1.5, c + d * r * 1.5, w, SNAP_MARK)
+					_dashed(e, (prev as Vector3) + Vector3(0, 0.08, 0), c + d * 2.0, 0.03)
+		"grade":
+			e._ribbon(c - Vector3(r, 0, 0), c + Vector3(r, 0, 0), w, SNAP_MARK)
+			e._ribbon(c - Vector3(0, 0, r), c + Vector3(0, 0, r), w, SNAP_MARK)
+		"alinhado":
+			e._ribbon(c - Vector3(r, 0, 0), c + Vector3(r, 0, 0), w, SNAP_MARK)
+			e._ribbon(c - Vector3(0, 0, r), c + Vector3(0, 0, r), w, SNAP_MARK)
+			for g in s.get("guides", []):
+				var n: Vector3 = g
+				# Past the node and past the cursor, so the line reads as a guide.
+				var dg := at - n
+				dg.y = 0.0
+				if dg.length() > 1e-6:
+					dg = dg.normalized()
+				_dashed(e, n + Vector3(0, 0.08, 0) - dg * 1.0, c + dg * 1.0, 0.04)
+
+
+## A dashed guide from `a` to `b` (in the editor's mesh, as the rest of the drawing).
+func _dashed(e: EditorUtsim, a: Vector3, b: Vector3, width: float) -> void:
+	var d := b - a
+	var length := d.length()
+	if length < 1e-3:
+		return
+	var dir := d / length
+	var s := 0.0
+	while s < length:
+		var t := minf(s + 0.3, length)
+		e._ribbon(a + dir * s, a + dir * t, width, GUIDE)
+		s = t + 0.2
 
 
 func _edges(e: EditorUtsim, line: PackedVector3Array, width: float, color: Color) -> void:

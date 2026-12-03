@@ -1,0 +1,32 @@
+{
+	"saida": "../capturas",
+	"passos": [
+		{"nota": "Encaixe que se vê: um marcador por tipo de encaixe no cursor, guias tracejadas quando o nó fica alinhado em X ou Y com um nó já posto, e Alt ao clicar põe o nó sem encaixe. O caminho no piso é desenhado no chão, então o clique cai onde se aponta."},
+		{"novo": true},
+		{"camera": {"alvo": [6, 2], "distancia": 22.0, "giro": 0.0, "inclinacao": 1.0}},
+		{"clicar": {"controle": "Biblioteca_Grupo_movimento"}},
+		{"clicar": {"controle": "Biblioteca_CaminhoPiso"}},
+		{"conferir": {"ferramenta": "trajeto"}},
+		{"clicar": {"chao": [0, 0]}},
+		{"conferir": {"status_contem": "na grade"}},
+		{"clicar": {"chao": [6, 0]}},
+		{"nota": "Fora do passo de 15°, o nó vai para a grade e se alinha com o primeiro em X."},
+		{"mover": {"chao": [0.1, 2.44]}},
+		{"capturar": "g4_trajetos_encaixe_01_guia"},
+		{"clicar": {"chao": [0.1, 2.44]}},
+		{"conferir": {"status_contem": "alinhado com um nó"}},
+		{"tecla": "enter"},
+		{"conferir": {"corredores": {"total": 1}}},
+		{"conferir": {"no_trajeto": {"trajeto": "corredor_1", "caminho": true, "indice": 2, "x": 0, "y": 2}}},
+		{"nota": "Com Alt, o nó fica onde se clicou, fora da grade."},
+		{"tecla": "escape"},
+		{"clicar": {"chao": [10.3, 0.3]}, "alt": true},
+		{"conferir": {"status_contem": "livre"}},
+		{"clicar": {"chao": [14.3, 0.3]}},
+		{"tecla": "enter"},
+		{"conferir": {"corredores": {"total": 2}}},
+		{"conferir": {"no_trajeto": {"trajeto": "corredor_2", "caminho": true, "indice": 0, "x": 10.3, "y": 0.3}}},
+		{"tecla": "ctrl+z"},
+		{"conferir": {"corredores": {"total": 1}}}
+	]
+}
