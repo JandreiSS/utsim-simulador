@@ -24,6 +24,8 @@ utsim-edit.workspace = true
 utsim-qualidade-core.workspace = true
 # The unit folder of UTSim Qualidade, read only for the summary of the node's Qualidade tab.
 utsim-posto.workspace = true
+# The control-chart rules of the last signal in that summary (the same as UTSim Qualidade).
+utsim-quality.workspace = true
 # The Ambiental layer of the playback (`ambiental_class`): the sums are UTSim Ambiental's.
 utsim-ambiental-core.workspace = true
 utsim-launcher-core = { workspace = true }

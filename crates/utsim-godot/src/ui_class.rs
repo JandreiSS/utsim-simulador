@@ -1730,7 +1730,8 @@ impl UtsimUi {
         if self.props_key.as_ref() == Some(&key) && self.host.props.is_some() {
             // Other people's changes in the unit (by the Drive) or the model saved elsewhere.
             if self.object != "run" && self.qualidade.atualizar(d.editor.doc.path()) {
-                let q = self.qualidade.resumo(d.editor.doc.path(), &self.object);
+                let c = crate::qualidade_no::caracteristicas(d.editor.model(), &self.object);
+                let q = self.qualidade.resumo(d.editor.doc.path(), &self.object, &c);
                 if let Some(pv) = self.host.props.as_mut() {
                     pv.qualidade = q;
                 }
@@ -1786,7 +1787,8 @@ impl UtsimUi {
             qualidade: if self.object == "run" {
                 None
             } else {
-                self.qualidade.resumo(d.editor.doc.path(), &self.object)
+                let c = crate::qualidade_no::caracteristicas(d.editor.model(), &self.object);
+                self.qualidade.resumo(d.editor.doc.path(), &self.object, &c)
             },
             somente_leitura: notice,
             fadiga: {

@@ -7898,6 +7898,7 @@ dependencies = [
  "utsim-pert",
  "utsim-posto",
  "utsim-qualidade-core",
+ "utsim-quality",
  "utsim-scene",
  "utsim-stats",
  "utsim-ui-tema",

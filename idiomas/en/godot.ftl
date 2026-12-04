@@ -2080,3 +2080,21 @@ aba-qual-disp-retrabalho = rework
 aba-qual-disp-concessao = concession
 aba-qual-disp-devolucao = return to supplier
 aba-qual-disp-outra = disposition
+aba-qual-cep-nenhuma = No control-plan characteristic on this node.
+aba-qual-cep = Control charts: { $n ->
+    [0] no signal
+    [one] 1 characteristic with a signal
+   *[other] { $n } characteristics with a signal
+}
+aba-qual-cep-sem-limites = { $c }: no frozen limits
+aba-qual-cep-atributos = { $c }: attribute chart (see UTSim Qualidade)
+aba-qual-cep-sem-medicoes = { $c }: no measurements launched
+aba-qual-cep-sem-sinal = { $c }: no signal in { $n ->
+    [one] 1 subgroup
+   *[other] { $n } subgroups
+}
+aba-qual-cep-sinal = { $c }: last signal in subgroup { $s } of { $n }, on { $data } · { $regra } · { $painel }
+aba-qual-regra-n1 = 1 point beyond 3σ
+aba-qual-regra-n5 = 2 of 3 beyond 2σ
+aba-qual-regra-n6 = 4 of 5 beyond 1σ
+aba-qual-regra-we4 = 8 in a row on one side

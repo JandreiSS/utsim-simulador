@@ -2083,3 +2083,21 @@ aba-qual-disp-retrabalho = rilavorazione
 aba-qual-disp-concessao = concessione
 aba-qual-disp-devolucao = reso al fornitore
 aba-qual-disp-outra = disposizione
+aba-qual-cep-nenhuma = Nessuna caratteristica del piano di controllo su questo nodo.
+aba-qual-cep = Carte di controllo: { $n ->
+    [0] nessun segnale
+    [one] 1 caratteristica con segnale
+   *[other] { $n } caratteristiche con segnale
+}
+aba-qual-cep-sem-limites = { $c }: nessun limite congelato
+aba-qual-cep-atributos = { $c }: carta per attributi (vedi UTSim Qualidade)
+aba-qual-cep-sem-medicoes = { $c }: nessuna misura registrata
+aba-qual-cep-sem-sinal = { $c }: nessun segnale in { $n ->
+    [one] 1 sottogruppo
+   *[other] { $n } sottogruppi
+}
+aba-qual-cep-sinal = { $c }: ultimo segnale nel sottogruppo { $s } di { $n }, il { $data } · { $regra } · { $painel }
+aba-qual-regra-n1 = 1 punto oltre 3σ
+aba-qual-regra-n5 = 2 su 3 oltre 2σ
+aba-qual-regra-n6 = 4 su 5 oltre 1σ
+aba-qual-regra-we4 = 8 di fila dallo stesso lato

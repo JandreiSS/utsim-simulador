@@ -1,19 +1,19 @@
 {
-  "id": "ee697422f6734d6e",
+  "id": "166105363964bdbd",
   "autor": "qualidade",
-  "instante_ms": 1796286592612,
-  "seq": 3,
+  "instante_ms": 1796349950770,
+  "seq": 1,
   "colecao": "postos",
-  "registro": "p3",
+  "registro": "p1",
   "acao": {
     "Gravar": {
       "area": "",
       "atividades": [],
       "descricao": "",
       "epi": [],
-      "id": "p3",
-      "modelo": "modelos/outra.ron",
-      "nome": "Torno de outro modelo",
+      "id": "p1",
+      "modelo": "modelos/linha.ron",
+      "nome": "Torno 1",
       "objeto": "maquina",
       "pessoas_expostas": 0
     }

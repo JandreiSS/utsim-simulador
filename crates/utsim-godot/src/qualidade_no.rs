@@ -8,7 +8,14 @@
 //! node's when it names the node or one of its stations; an 8D, when it is of one of its
 //! stations or came from one of its NCs. The same rules as the app's "unidade no nó" strip.
 //!
-//! The NC and the 8D are read through small local records with only the fields shown, all
+//! The control charts (stage Q2): for each control-plan line of the node (of one of its
+//! stations, or of a characteristic of the node in the model), the frozen limits of the
+//! line (the node's; without them, the ones without node; or the only record of the
+//! characteristic) applied in phase II to every measurement launched on the line, in order,
+//! with the Western Electric rules: the family's `cep::fase2`, the same the app's
+//! collection applies. The last signal is computed on reading; nothing new is saved.
+//!
+//! The NC, the 8D, the frozen limits and the launches are read through small local records with only the fields shown, all
 //! optional, so a newer app that adds fields is still read. Nothing is written.
 
 use std::path::{Path, PathBuf};
@@ -17,10 +24,15 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use utsim_posto::pasta::MANIFESTO;
 use utsim_posto::{POSTOS, Posto, Unidade};
+use utsim_qualidade_core::cep::{Conjunto, Origem, fase2};
+use utsim_qualidade_core::planos::{CONTROLE, LinhaControle};
+use utsim_quality::{Limits, RuleSet};
 
 /// Collections of UTSim Qualidade.
 pub const NCS: &str = "nao_conformidades";
 pub const OITO_D: &str = "oito_d";
+pub const LIMITES: &str = "cep_limites";
+pub const MEDICOES: &str = "cep_medicoes";
 
 /// How often the open unit is read again (other people's operations come by the Drive).
 pub const RELER: Duration = Duration::from_secs(4);
@@ -77,6 +89,52 @@ struct OitoD {
     encerrado_em: String,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+struct Congelados {
+    #[serde(default)]
+    caracteristica: String,
+    #[serde(default)]
+    objeto: String,
+    limites: Limits,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct Lancamento {
+    linha: String,
+    quando: String,
+    ordem: usize,
+    valores: Vec<f64>,
+}
+
+/// The last signal of a control chart.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SinalCep {
+    /// Subgroup with the signal (1-based, as on the chart).
+    pub subgrupo: usize,
+    /// The chart panel (`Amplitude móvel (MR)`...), as the family names it.
+    pub painel: String,
+    /// The rule's code (`N1`, `N5`, `N6`, `WE4`...).
+    pub regra: String,
+    /// Day of the launch that brought the subgroup (`AAAA-MM-DD`).
+    pub data: String,
+}
+
+/// The control chart of one characteristic of the node.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CepCaracteristica {
+    pub caracteristica: String,
+    /// Subgroups launched (0: none, or no limits).
+    pub subgrupos: usize,
+    /// No frozen limits for the line.
+    pub sem_limites: bool,
+    /// Limits of an attribute chart (not launched by values).
+    pub atributos: bool,
+    pub ultimo: Option<SinalCep>,
+    /// Phase II could not run (why).
+    pub erro: Option<String>,
+}
+
 /// Where an open action comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TipoAcao {
@@ -127,6 +185,8 @@ pub struct ResumoQualidade {
     pub postos: Vec<String>,
     pub ncs: Vec<NcAberta>,
     pub acoes: Vec<AcaoAberta>,
+    /// The control charts of the node's control-plan lines.
+    pub cep: Vec<CepCaracteristica>,
     /// The unit could not be read (why).
     pub erro: Option<String>,
     /// The model is in no unit folder.
@@ -176,8 +236,111 @@ fn nome_da_unidade(raiz: &Path) -> String {
         })
 }
 
+/// The subgroup size of frozen limits (1 for individual values); `None` for attribute charts.
+fn tamanho(l: &Limits) -> Option<usize> {
+    match l {
+        Limits::Variables { n, .. } => Some((*n).max(1)),
+        Limits::Fixed { .. } => Some(1),
+        _ => None,
+    }
+}
+
+/// The control chart of line `l`: its limits, its launches in order and phase II.
+fn cep_da_linha(
+    l: &LinhaControle,
+    no_da_linha: &str,
+    congelados: &[Congelados],
+    lancamentos: &[Lancamento],
+) -> CepCaracteristica {
+    let nome = l.caracteristica.trim();
+    let mut r = CepCaracteristica {
+        caracteristica: l.caracteristica.clone(),
+        ..CepCaracteristica::default()
+    };
+    let todos: Vec<&Congelados> = congelados
+        .iter()
+        .filter(|c| c.caracteristica == nome)
+        .collect();
+    let reg = todos
+        .iter()
+        .find(|c| !no_da_linha.is_empty() && c.objeto == no_da_linha)
+        .or_else(|| todos.iter().find(|c| c.objeto.is_empty()))
+        .or(if todos.len() == 1 {
+            todos.first()
+        } else {
+            None
+        });
+    let Some(reg) = reg else {
+        r.sem_limites = true;
+        return r;
+    };
+    let Some(n) = tamanho(&reg.limites) else {
+        r.atributos = true;
+        return r;
+    };
+    let mut meus: Vec<&Lancamento> = lancamentos.iter().filter(|x| x.linha == l.id).collect();
+    meus.sort_by(|a, b| a.quando.cmp(&b.quando).then(a.ordem.cmp(&b.ordem)));
+    let valores: Vec<f64> = meus
+        .iter()
+        .flat_map(|x| x.valores.iter().copied())
+        .collect();
+    let subgrupos: Vec<Vec<f64>> = valores.chunks_exact(n).map(<[f64]>::to_vec).collect();
+    r.subgrupos = subgrupos.len();
+    if subgrupos.is_empty() {
+        return r;
+    }
+    let conjunto = Conjunto {
+        nome: l.caracteristica.clone(),
+        origem: Origem::Real,
+        subgrupos,
+        hash: String::new(),
+        avisos: Vec::new(),
+    };
+    let carta = match fase2(&reg.limites, &conjunto, &RuleSet::western_electric()) {
+        Ok(c) => c,
+        Err(e) => {
+            r.erro = Some(e);
+            return r;
+        }
+    };
+    let mut ultimo: Option<(usize, String, String)> = None;
+    for p in &carta.panels {
+        for v in &p.violations {
+            if ultimo.as_ref().is_none_or(|x| v.index + 1 >= x.0) {
+                ultimo = Some((v.index + 1, p.name.clone(), v.rule.code()));
+            }
+        }
+    }
+    r.ultimo = ultimo.map(|(subgrupo, painel, regra)| {
+        // The launch that brought the subgroup.
+        let mut ate = 0;
+        let data = meus
+            .iter()
+            .find(|x| {
+                ate += x.valores.len();
+                ate / n >= subgrupo
+            })
+            .map(|x| x.quando.chars().take(10).collect())
+            .unwrap_or_default();
+        SinalCep {
+            subgrupo,
+            painel,
+            regra,
+            data,
+        }
+    });
+    r
+}
+
 /// What the open unit `u` has about node `no` of the model at `modelo`, on day `hoje`.
-pub fn do_no(u: &Unidade, modelo: &Path, no: &str, hoje: &str) -> ResumoQualidade {
+/// `caracteristicas`: the node's measured characteristics in the model.
+pub fn do_no(
+    u: &Unidade,
+    modelo: &Path,
+    no: &str,
+    caracteristicas: &[String],
+    hoje: &str,
+) -> ResumoQualidade {
     let mut r = ResumoQualidade {
         unidade: nome_da_unidade(u.raiz()),
         ..ResumoQualidade::default()
@@ -258,8 +421,42 @@ pub fn do_no(u: &Unidade, modelo: &Path, no: &str, hoje: &str) -> ResumoQualidad
     // By deadline, the oldest first; no deadline at the end.
     r.acoes
         .sort_by(|a, b| (a.prazo.is_empty(), &a.prazo).cmp(&(b.prazo.is_empty(), &b.prazo)));
+    // The control charts of the node's control-plan lines.
+    let congelados: Vec<Congelados> = u.estado().lista(LIMITES);
+    let lancamentos: Vec<Lancamento> = u.estado().lista(MEDICOES);
+    let todos_postos: Vec<Posto> = u.estado().lista(POSTOS);
+    for l in u
+        .estado()
+        .lista::<LinhaControle>(CONTROLE)
+        .into_iter()
+        .filter(|l| ids.contains(&l.posto.as_str()) || caracteristicas.contains(&l.caracteristica))
+    {
+        let no_da_linha = l
+            .objeto_modelo
+            .clone()
+            .filter(|o| !o.is_empty())
+            .or_else(|| {
+                todos_postos
+                    .iter()
+                    .find(|p| p.id == l.posto)
+                    .and_then(|p| p.objeto.clone())
+            })
+            .unwrap_or_default();
+        r.cep
+            .push(cep_da_linha(&l, &no_da_linha, &congelados, &lancamentos));
+    }
     r.postos = postos.into_iter().map(|p| p.nome).collect();
     r
+}
+
+/// The measured characteristics of node `no` in the model (its quality block).
+pub fn caracteristicas(m: &utsim_model::Model, no: &str) -> Vec<String> {
+    m.objects
+        .iter()
+        .find(|o| o.name == no)
+        .and_then(|o| o.quality.as_ref())
+        .map(|q| q.characteristics.iter().map(|c| c.name.clone()).collect())
+        .unwrap_or_default()
 }
 
 /// Today as `AAAA-MM-DD` (UTC, from the system clock).
@@ -334,7 +531,12 @@ impl Leitor {
     }
 
     /// The summary of node `no` of the model at `modelo` (`None`: the model was never saved).
-    pub fn resumo(&mut self, modelo: Option<&Path>, no: &str) -> Option<ResumoQualidade> {
+    pub fn resumo(
+        &mut self,
+        modelo: Option<&Path>,
+        no: &str,
+        caracteristicas: &[String],
+    ) -> Option<ResumoQualidade> {
         let modelo = modelo?;
         self.ligar(modelo);
         Some(match (&self.aberta, &self.erro) {
@@ -342,7 +544,7 @@ impl Leitor {
                 erro: Some(e.clone()),
                 ..ResumoQualidade::default()
             },
-            (Some(u), None) => do_no(u, modelo, no, &hoje()),
+            (Some(u), None) => do_no(u, modelo, no, caracteristicas, &hoje()),
             (None, None) => ResumoQualidade {
                 sem_unidade: true,
                 ..ResumoQualidade::default()
@@ -374,7 +576,7 @@ mod tests {
         );
         let u = Unidade::abrir(&raiz, "teste").unwrap();
         let no = esperado["no"].as_str().unwrap();
-        let r = do_no(&u, &modelo, no, esperado["hoje"].as_str().unwrap());
+        let r = do_no(&u, &modelo, no, &[], esperado["hoje"].as_str().unwrap());
         assert_eq!(r.unidade, "Fábrica de exemplo");
         let postos: Vec<String> = serde_json::from_value(esperado["postos"].clone()).unwrap();
         assert_eq!(r.postos, postos);
@@ -421,16 +623,68 @@ mod tests {
             (nc2.pendente, nc2.disposicao.as_str()),
             (false, "retrabalho")
         );
+        // The control charts: the same subgroups and last signal as the app's collection.
+        let cep: Vec<serde_json::Value> = r
+            .cep
+            .iter()
+            .map(|c| {
+                let mut v = serde_json::json!({
+                    "caracteristica": c.caracteristica,
+                    "subgrupos": c.subgrupos,
+                    "ultimo_sinal": c.ultimo.as_ref().map(|s| serde_json::json!({
+                        "subgrupo": s.subgrupo, "painel": s.painel, "regra": s.regra,
+                    })),
+                });
+                if c.sem_limites {
+                    v["sem_limites"] = true.into();
+                }
+                v
+            })
+            .collect();
+        assert_eq!(serde_json::Value::from(cep), esperado["cep"]);
+        let d = r.cep[0].ultimo.as_ref().unwrap();
+        assert_eq!(d.data.len(), 10);
+        // The station of the other node has its own line, not shown here.
+        assert!(r.cep.iter().all(|c| c.caracteristica != "etiqueta"));
+    }
+
+    #[test]
+    fn a_line_of_a_characteristic_of_the_node_counts_without_a_station() {
+        let raiz = fixture();
+        let u = Unidade::abrir(&raiz, "teste").unwrap();
+        let r = do_no(
+            &u,
+            &raiz.join("modelos/linha.ron"),
+            "fila",
+            &["etiqueta".into()],
+            "2026-12-03",
+        );
+        assert_eq!(r.cep.len(), 1);
+        // The line's station is of node `saida`; the only frozen record of the
+        // characteristic is used, and its 2 individual values are 2 subgroups.
+        assert_eq!((r.cep[0].sem_limites, r.cep[0].subgrupos), (false, 2));
     }
 
     #[test]
     fn another_node_or_another_model_has_nothing() {
         let raiz = fixture();
         let u = Unidade::abrir(&raiz, "teste").unwrap();
-        let r = do_no(&u, &raiz.join("modelos/linha.ron"), "fila", "2026-12-03");
+        let r = do_no(
+            &u,
+            &raiz.join("modelos/linha.ron"),
+            "fila",
+            &[],
+            "2026-12-03",
+        );
         assert!(r.postos.is_empty() && r.ncs.is_empty() && r.acoes.is_empty());
         // The station of the other model is not this model's.
-        let r = do_no(&u, &raiz.join("modelos/outro.ron"), "maquina", "2026-12-03");
+        let r = do_no(
+            &u,
+            &raiz.join("modelos/outro.ron"),
+            "maquina",
+            &[],
+            "2026-12-03",
+        );
         assert!(r.postos.is_empty());
     }
 
@@ -441,13 +695,13 @@ mod tests {
         let modelo = dir.join("m.ron");
         std::fs::write(&modelo, "").unwrap();
         let mut l = Leitor::default();
-        assert!(l.resumo(None, "maquina").is_none());
-        let r = l.resumo(Some(&modelo), "maquina").unwrap();
+        assert!(l.resumo(None, "maquina", &[]).is_none());
+        let r = l.resumo(Some(&modelo), "maquina", &[]).unwrap();
         assert!(r.sem_unidade && r.erro.is_none());
         let _ = std::fs::remove_dir_all(&dir);
         let mut l = Leitor::default();
         let r = l
-            .resumo(Some(&fixture().join("modelos/linha.ron")), "maquina")
+            .resumo(Some(&fixture().join("modelos/linha.ron")), "maquina", &[])
             .unwrap();
         assert_eq!((r.ncs.len(), r.acoes.len()), (2, 6));
     }

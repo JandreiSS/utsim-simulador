@@ -31,6 +31,33 @@
       "tipo": "Corretiva"
     }
   ],
+  "cep": [
+    {
+      "caracteristica": "diametro",
+      "subgrupos": 13,
+      "ultimo_sinal": {
+        "painel": "Amplitude móvel (MR)",
+        "regra": "N1",
+        "subgrupo": 13
+      }
+    },
+    {
+      "caracteristica": "rugosidade",
+      "sem_limites": true,
+      "subgrupos": 0,
+      "ultimo_sinal": null
+    },
+    {
+      "caracteristica": "altura",
+      "subgrupos": 4,
+      "ultimo_sinal": null
+    },
+    {
+      "caracteristica": "largura",
+      "subgrupos": 0,
+      "ultimo_sinal": null
+    }
+  ],
   "hoje": "2026-12-03",
   "ncs_abertas": 2,
   "no": "maquina",

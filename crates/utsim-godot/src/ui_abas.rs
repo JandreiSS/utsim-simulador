@@ -304,7 +304,85 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
         });
     }
     mais(ui, q.acoes.len());
+    // Control charts: the last signal of each characteristic of the node.
+    let t = if q.cep.is_empty() {
+        tx("aba-qual-cep-nenhuma").to_owned()
+    } else {
+        fx(
+            "aba-qual-cep",
+            &[(
+                "n",
+                vx(&q.cep.iter().filter(|c| c.ultimo.is_some()).count()),
+            )],
+        )
+    };
+    nota(ui, reg, "AbaQual_Cep", &t, colors::TEXT_STRONG);
+    for (k, c) in q.cep.iter().enumerate() {
+        let (t, cor) = cep_texto(c);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(14.0);
+            nota(ui, reg, &format!("AbaQual_Cep_{k}"), &t, cor);
+        });
+    }
     ui.separator();
+}
+
+/// One characteristic's line: the last signal (subgroup, day, rule and panel), no signal in
+/// so many subgroups, no measurements or no frozen limits.
+fn cep_texto(c: &crate::qualidade_no::CepCaracteristica) -> (String, egui::Color32) {
+    let nome = || sx(c.caracteristica.clone());
+    if let Some(e) = &c.erro {
+        return (format!("{}: {e}", c.caracteristica), colors::ERROR);
+    }
+    if c.sem_limites {
+        let t = fx("aba-qual-cep-sem-limites", &[("c", nome())]);
+        return (t, colors::TEXT_WEAK);
+    }
+    if c.atributos {
+        let t = fx("aba-qual-cep-atributos", &[("c", nome())]);
+        return (t, colors::TEXT_WEAK);
+    }
+    if c.subgrupos == 0 {
+        let t = fx("aba-qual-cep-sem-medicoes", &[("c", nome())]);
+        return (t, colors::TEXT_WEAK);
+    }
+    let Some(s) = &c.ultimo else {
+        let t = fx(
+            "aba-qual-cep-sem-sinal",
+            &[("c", nome()), ("n", vx(&c.subgrupos))],
+        );
+        return (t, colors::SUCCESS);
+    };
+    let regra = match s.regra.as_str() {
+        "N1" => tx("aba-qual-regra-n1"),
+        "N5" => tx("aba-qual-regra-n5"),
+        "N6" => tx("aba-qual-regra-n6"),
+        "WE4" => tx("aba-qual-regra-we4"),
+        _ => "",
+    };
+    let regra = if regra.is_empty() {
+        s.regra.clone()
+    } else {
+        format!("{} ({regra})", s.regra)
+    };
+    let t = fx(
+        "aba-qual-cep-sinal",
+        &[
+            ("c", nome()),
+            ("s", vx(&s.subgrupo)),
+            ("n", vx(&c.subgrupos)),
+            ("data", sx(s.data.clone())),
+            ("regra", sx(regra)),
+            ("painel", sx(s.painel.clone())),
+        ],
+    );
+    // A signal in the last subgroup is the one to react to now.
+    let cor = if s.subgrupo == c.subgrupos {
+        colors::ERROR
+    } else {
+        colors::WARNING
+    };
+    (t, cor)
 }
 
 /// "+ n more in UTSim Qualidade" under a list cut at [`crate::qualidade_no::MAX_LINHAS`].

@@ -1,0 +1,28 @@
+{
+  "id": "7472a7075fc660e1",
+  "autor": "qualidade",
+  "instante_ms": 1796349950814,
+  "seq": 13,
+  "colecao": "plano_controle",
+  "registro": "l2",
+  "acao": {
+    "Gravar": {
+      "alvo": null,
+      "caracteristica": "rugosidade",
+      "carta": "imr",
+      "frequencia": "",
+      "id": "l2",
+      "lie": null,
+      "linha_fmea": "",
+      "lse": null,
+      "metodo": "",
+      "msa_aprovado": null,
+      "objeto_modelo": null,
+      "posto": "p1",
+      "reacao": "parar e medir 5",
+      "sigma_medicao": null,
+      "tamanho_amostra": 1,
+      "unidade": "mm"
+    }
+  }
+}

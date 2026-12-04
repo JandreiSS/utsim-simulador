@@ -1,0 +1,27 @@
+{
+  "id": "e335f0333fc3700b",
+  "autor": "qualidade",
+  "instante_ms": 1796349950832,
+  "seq": 18,
+  "colecao": "cep_limites",
+  "registro": "altura@maquina",
+  "acao": {
+    "Gravar": {
+      "caracteristica": "altura",
+      "congelado_em": "2026-11-15",
+      "dados": "fase1.csv",
+      "hash": "",
+      "id": "altura@maquina",
+      "limites": {
+        "Variables": {
+          "kind": "IMr",
+          "mean": 5.0,
+          "n": 1,
+          "sigma": 0.2
+        }
+      },
+      "modelo": "modelos/linha.ron",
+      "objeto": "maquina"
+    }
+  }
+}
