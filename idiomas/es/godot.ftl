@@ -2098,3 +2098,16 @@ aba-qual-regra-n1 = 1 punto más allá de 3σ
 aba-qual-regra-n5 = 2 de 3 más allá de 2σ
 aba-qual-regra-n6 = 4 de 5 más allá de 1σ
 aba-qual-regra-we4 = 8 seguidos del mismo lado
+aba-qual-inst-nenhum = Ningún instrumento registrado en los puestos de este nodo.
+aba-qual-inst = Instrumentos: { $n } en el nodo{ $vencidos ->
+    [0] {""}
+   *[other] , { $vencidos } con plazo vencido
+}
+aba-qual-cal-sem = sin calibración registrada
+aba-qual-cal-ate = calibración hasta { $data }
+aba-qual-cal-vencida = calibración vencida el { $data }
+aba-qual-msa-sem = sin estudio MSA
+aba-qual-msa-sem-data = MSA del { $data } sin validez
+aba-qual-msa-ate = MSA válido hasta { $data }
+aba-qual-msa-vencido = MSA vencido el { $data }
+aba-qual-msa-veredito = veredicto del MSA en UTSim Qualidade

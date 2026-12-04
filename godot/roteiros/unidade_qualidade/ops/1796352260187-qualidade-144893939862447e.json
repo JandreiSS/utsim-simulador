@@ -1,17 +1,17 @@
 {
-  "id": "47d9f6683eab68ce",
+  "id": "144893939862447e",
   "autor": "qualidade",
-  "instante_ms": 1796349950824,
-  "seq": 16,
+  "instante_ms": 1796352260187,
+  "seq": 14,
   "colecao": "plano_controle",
-  "registro": "l5",
+  "registro": "l3",
   "acao": {
     "Gravar": {
       "alvo": null,
-      "caracteristica": "largura",
+      "caracteristica": "altura",
       "carta": "imr",
       "frequencia": "",
-      "id": "l5",
+      "id": "l3",
       "lie": null,
       "linha_fmea": "",
       "lse": null,

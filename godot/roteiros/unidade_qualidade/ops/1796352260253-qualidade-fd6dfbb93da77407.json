@@ -1,0 +1,58 @@
+{
+  "id": "fd6dfbb93da77407",
+  "autor": "qualidade",
+  "instante_ms": 1796352260253,
+  "seq": 30,
+  "colecao": "estudos",
+  "registro": "e2",
+  "acao": {
+    "Gravar": {
+      "aplicacoes": [
+        {
+          "cadeias": [],
+          "categorias": [],
+          "conclusao": "",
+          "efeito": "",
+          "ferramenta": "msa",
+          "id": "a1",
+          "origem": {
+            "tipo": "manual"
+          },
+          "parametros": {
+            "alvo": null,
+            "carta": "",
+            "colunas": [],
+            "data_msa": "2026-02-01",
+            "instrumento": "PAQ-07",
+            "lie": null,
+            "lse": null,
+            "outros_abaixo": 0.0,
+            "regras": "",
+            "severidade_critica": 9,
+            "subgrupo": 1,
+            "tolerancia": null
+          },
+          "secoes": [],
+          "tabela": {
+            "colunas": [
+              "Peça",
+              "Operador",
+              "Valor"
+            ],
+            "linhas": []
+          },
+          "titulo": "MSA (repetibilidade e reprodutibilidade)"
+        }
+      ],
+      "app": "qualidade",
+      "assunto": {
+        "problema": ""
+      },
+      "autor": "",
+      "conclusao": "",
+      "criado": "",
+      "id": "e2",
+      "titulo": "MSA PAQ-07"
+    }
+  }
+}

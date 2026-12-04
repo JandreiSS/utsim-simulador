@@ -1,17 +1,17 @@
 {
-  "id": "35504356eebd8f4b",
+  "id": "25793604d503f6b0",
   "autor": "qualidade",
-  "instante_ms": 1796349950811,
-  "seq": 12,
+  "instante_ms": 1796352260185,
+  "seq": 13,
   "colecao": "plano_controle",
-  "registro": "l1",
+  "registro": "l2",
   "acao": {
     "Gravar": {
       "alvo": null,
-      "caracteristica": "diametro",
+      "caracteristica": "rugosidade",
       "carta": "imr",
       "frequencia": "",
-      "id": "l1",
+      "id": "l2",
       "lie": null,
       "linha_fmea": "",
       "lse": null,

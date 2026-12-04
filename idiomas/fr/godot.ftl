@@ -2101,3 +2101,16 @@ aba-qual-regra-n1 = 1 point au-delà de 3σ
 aba-qual-regra-n5 = 2 sur 3 au-delà de 2σ
 aba-qual-regra-n6 = 4 sur 5 au-delà de 1σ
 aba-qual-regra-we4 = 8 de suite du même côté
+aba-qual-inst-nenhum = Aucun instrument enregistré aux postes de ce nœud.
+aba-qual-inst = Instruments : { $n } au nœud{ $vencidos ->
+    [0] {""}
+   *[other] , { $vencidos } échu(s)
+}
+aba-qual-cal-sem = aucun étalonnage enregistré
+aba-qual-cal-ate = étalonnage jusqu'au { $data }
+aba-qual-cal-vencida = étalonnage échu le { $data }
+aba-qual-msa-sem = aucune étude MSA
+aba-qual-msa-sem-data = MSA du { $data } sans validité
+aba-qual-msa-ate = MSA valable jusqu'au { $data }
+aba-qual-msa-vencido = MSA expiré le { $data }
+aba-qual-msa-veredito = verdict du MSA dans UTSim Qualidade

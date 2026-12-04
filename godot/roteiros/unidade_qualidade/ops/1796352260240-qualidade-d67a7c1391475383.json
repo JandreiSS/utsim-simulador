@@ -1,0 +1,19 @@
+{
+  "id": "d67a7c1391475383",
+  "autor": "qualidade",
+  "instante_ms": 1796352260240,
+  "seq": 26,
+  "colecao": "instrumentos",
+  "registro": "i2",
+  "acao": {
+    "Gravar": {
+      "calibrado_em": "2026-11-20",
+      "codigo": "MIC-02",
+      "descricao": "",
+      "id": "i2",
+      "intervalo_calibracao": 365,
+      "posto": "p1",
+      "validade_msa": 180
+    }
+  }
+}

@@ -15,7 +15,15 @@
 //! with the Western Electric rules: the family's `cep::fase2`, the same the app's
 //! collection applies. The last signal is computed on reading; nothing new is saved.
 //!
-//! The NC, the 8D, the frozen limits and the launches are read through small local records with only the fields shown, all
+//! The measuring instruments (stage Q3): the instruments registered at the node's stations,
+//! with the next calibration (last calibration plus the interval) and how long the MSA is
+//! valid (the date of the latest MSA study of the Ferramentas that names the instrument,
+//! by its code without case or spaces, plus the instrument's MSA validity), as UTSim
+//! Qualidade's instrument screen computes them. Only dates: the MSA verdict needs the
+//! study's computation, which comes with a newer family, so the tab sends it to the app.
+//!
+//! The NC, the 8D, the frozen limits, the launches, the instruments and the MSA studies are
+//! read through small local records with only the fields shown, all
 //! optional, so a newer app that adds fields is still read. Nothing is written.
 
 use std::path::{Path, PathBuf};
@@ -33,6 +41,14 @@ pub const NCS: &str = "nao_conformidades";
 pub const OITO_D: &str = "oito_d";
 pub const LIMITES: &str = "cep_limites";
 pub const MEDICOES: &str = "cep_medicoes";
+pub const INSTRUMENTOS: &str = "instrumentos";
+pub const ESTUDOS: &str = "estudos";
+
+/// The MSA tools of the Ferramentas (`Ferramenta::e_msa` of the family's `utsim-estudo`).
+const FERRAMENTAS_MSA: [&str; 4] = ["msa", "msa_tipo1", "msa_linearidade", "msa_atributos"];
+
+/// Days before a due date when it starts to show (the app's `instrumentos::AVISO_DIAS`).
+pub const AVISO_DIAS: i64 = 30;
 
 /// How often the open unit is read again (other people's operations come by the Drive).
 pub const RELER: Duration = Duration::from_secs(4);
@@ -105,6 +121,83 @@ struct Lancamento {
     quando: String,
     ordem: usize,
     valores: Vec<f64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+struct Instrumento {
+    codigo: String,
+    posto: String,
+    calibrado_em: String,
+    intervalo_calibracao: u32,
+    validade_msa: u32,
+}
+
+impl Default for Instrumento {
+    fn default() -> Self {
+        Instrumento {
+            codigo: String::new(),
+            posto: String::new(),
+            calibrado_em: String::new(),
+            intervalo_calibracao: 365,
+            validade_msa: 365,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct ParametrosMsa {
+    instrumento: String,
+    data_msa: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct AplicacaoMsa {
+    ferramenta: String,
+    parametros: ParametrosMsa,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct EstudoMsa {
+    aplicacoes: Vec<AplicacaoMsa>,
+}
+
+/// How a due date stands on a day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Prazo {
+    Vencido,
+    /// Due within [`AVISO_DIAS`] days (today included).
+    AVencer,
+    EmDia,
+    SemData,
+}
+
+impl Prazo {
+    pub fn de(vencimento: &str, hoje: &str) -> Prazo {
+        match (dias_de_data(vencimento), dias_de_data(hoje)) {
+            (Some(v), Some(h)) if v < h => Prazo::Vencido,
+            (Some(v), Some(h)) if v - h <= AVISO_DIAS => Prazo::AVencer,
+            (Some(_), Some(_)) => Prazo::EmDia,
+            _ => Prazo::SemData,
+        }
+    }
+}
+
+/// An instrument of the node's stations.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InstrumentoNo {
+    pub codigo: String,
+    /// Next calibration (`AAAA-MM-DD`; empty without a calibration recorded).
+    pub calibrar_ate: String,
+    pub calibracao: Prazo,
+    /// Date of the latest MSA study of the instrument (empty: none).
+    pub msa_em: String,
+    /// Until when that MSA is valid (empty without an MSA with date).
+    pub msa_ate: String,
+    pub msa: Prazo,
 }
 
 /// The last signal of a control chart.
@@ -187,6 +280,8 @@ pub struct ResumoQualidade {
     pub acoes: Vec<AcaoAberta>,
     /// The control charts of the node's control-plan lines.
     pub cep: Vec<CepCaracteristica>,
+    /// The instruments registered at the node's stations, by code.
+    pub instrumentos: Vec<InstrumentoNo>,
     /// The unit could not be read (why).
     pub erro: Option<String>,
     /// The model is in no unit folder.
@@ -200,6 +295,14 @@ impl ResumoQualidade {
 
     pub fn acoes_atrasadas(&self) -> usize {
         self.acoes.iter().filter(|a| a.atrasada).count()
+    }
+
+    /// Instruments with the calibration or the MSA past due.
+    pub fn instrumentos_vencidos(&self) -> usize {
+        self.instrumentos
+            .iter()
+            .filter(|i| i.calibracao == Prazo::Vencido || i.msa == Prazo::Vencido)
+            .count()
     }
 }
 
@@ -445,6 +548,48 @@ pub fn do_no(
         r.cep
             .push(cep_da_linha(&l, &no_da_linha, &congelados, &lancamentos));
     }
+    // The instruments of the node's stations.
+    let chave = |c: &str| c.trim().to_lowercase();
+    let msas: Vec<(String, String)> = u
+        .estado()
+        .lista::<EstudoMsa>(ESTUDOS)
+        .into_iter()
+        .flat_map(|e| e.aplicacoes)
+        .filter(|a| FERRAMENTAS_MSA.contains(&a.ferramenta.as_str()))
+        .filter(|a| !a.parametros.instrumento.trim().is_empty())
+        .map(|a| {
+            (
+                chave(&a.parametros.instrumento),
+                a.parametros.data_msa.trim().to_owned(),
+            )
+        })
+        .collect();
+    let mut instrumentos: Vec<Instrumento> = u
+        .estado()
+        .lista::<Instrumento>(INSTRUMENTOS)
+        .into_iter()
+        .filter(|i| ids.contains(&i.posto.as_str()))
+        .collect();
+    instrumentos.sort_by_key(|i| chave(&i.codigo));
+    for i in instrumentos {
+        let k = chave(&i.codigo);
+        let msa_em = msas
+            .iter()
+            .filter(|(c, _)| *c == k)
+            .map(|(_, d)| d.clone())
+            .max()
+            .unwrap_or_default();
+        let calibrar_ate = somar_dias(&i.calibrado_em, i.intervalo_calibracao);
+        let msa_ate = somar_dias(&msa_em, i.validade_msa);
+        r.instrumentos.push(InstrumentoNo {
+            codigo: i.codigo.clone(),
+            calibracao: Prazo::de(&calibrar_ate, hoje),
+            calibrar_ate,
+            msa: Prazo::de(&msa_ate, hoje),
+            msa_em,
+            msa_ate,
+        });
+    }
     r.postos = postos.into_iter().map(|p| p.nome).collect();
     r
 }
@@ -465,6 +610,32 @@ pub fn hoje() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
     data_de_dias(s.div_euclid(86_400))
+}
+
+/// The days since 1970-01-01 of a date `AAAA-MM-DD` (`None` if it is not one).
+pub fn dias_de_data(data: &str) -> Option<i64> {
+    let d = data.trim();
+    let mut p = d.splitn(3, '-');
+    let (y, m, dia): (i64, i64, i64) = (
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+    );
+    if d.len() != 10 || !(1..=12).contains(&m) || !(1..=31).contains(&dia) {
+        return None;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + dia - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+/// The date `dias` after `data` (empty when `data` is not a date).
+pub fn somar_dias(data: &str, dias: u32) -> String {
+    dias_de_data(data).map_or_else(String::new, |d| data_de_dias(d + i64::from(dias)))
 }
 
 /// The civil date of a count of days since 1970-01-01.
@@ -646,6 +817,32 @@ mod tests {
         assert_eq!(d.data.len(), 10);
         // The station of the other node has its own line, not shown here.
         assert!(r.cep.iter().all(|c| c.caracteristica != "etiqueta"));
+        // The instruments: the same due dates as the app's instrument screen.
+        let inst: Vec<serde_json::Value> = r
+            .instrumentos
+            .iter()
+            .map(|i| {
+                serde_json::json!({
+                    "codigo": i.codigo, "calibrar_ate": i.calibrar_ate,
+                    "msa_ate": i.msa_ate, "msa_em": i.msa_em,
+                })
+            })
+            .collect();
+        assert_eq!(serde_json::Value::from(inst), esperado["instrumentos"]);
+        let prazos: Vec<(Prazo, Prazo)> = r
+            .instrumentos
+            .iter()
+            .map(|i| (i.calibracao, i.msa))
+            .collect();
+        assert_eq!(
+            prazos,
+            [
+                (Prazo::EmDia, Prazo::Vencido),
+                (Prazo::Vencido, Prazo::EmDia),
+                (Prazo::SemData, Prazo::SemData)
+            ]
+        );
+        assert_eq!(r.instrumentos_vencidos(), 2);
     }
 
     #[test]
@@ -713,5 +910,13 @@ mod tests {
         assert_eq!(data_de_dias(19_782), "2024-02-29");
         assert!(atrasado("2026-11-30", "2026-12-03"));
         assert!(!atrasado("2026-12-03", "2026-12-03") && !atrasado("", "2026-12-03"));
+        for d in [0, 19_723, 19_782, 20_790, -1, 47_482] {
+            assert_eq!(dias_de_data(&data_de_dias(d)), Some(d));
+        }
+        assert_eq!(somar_dias("2026-01-01", 365), "2027-01-01");
+        assert_eq!(somar_dias("", 365), "");
+        assert_eq!(dias_de_data("2026-13-01"), None);
+        assert_eq!(Prazo::de("2026-12-20", "2026-12-03"), Prazo::AVencer);
+        assert_eq!(Prazo::de("2027-03-01", "2026-12-03"), Prazo::EmDia);
     }
 }

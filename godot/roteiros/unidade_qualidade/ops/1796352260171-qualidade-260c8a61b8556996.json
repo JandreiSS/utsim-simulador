@@ -1,28 +1,26 @@
 {
-  "id": "ef57e481178efa14",
+  "id": "260c8a61b8556996",
   "autor": "qualidade",
-  "instante_ms": 1796349950787,
-  "seq": 4,
+  "instante_ms": 1796352260171,
+  "seq": 7,
   "colecao": "nao_conformidades",
-  "registro": "nc1",
+  "registro": "nc4",
   "acao": {
     "Gravar": {
       "autor": "",
       "caracteristica": "",
       "custo": 0.0,
-      "data": "2026-11-20",
-      "defeito": "rebarba",
+      "data": "2026-11-29",
+      "defeito": "etiqueta",
       "descricao": "",
       "disposicao": "pendente",
       "encerrada": false,
-      "id": "nc1",
+      "id": "nc4",
       "objeto": "",
-      "oito_d": "d1",
+      "oito_d": null,
       "origem": "interna",
-      "posto": "p1",
-      "prazo": "2026-11-25",
-      "quantidade": 12,
-      "responsavel": "Ana"
+      "posto": "p2",
+      "quantidade": 5
     }
   }
 }

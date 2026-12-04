@@ -1,0 +1,56 @@
+{
+  "id": "711d3670679711d5",
+  "autor": "qualidade",
+  "instante_ms": 1796352260255,
+  "seq": 31,
+  "colecao": "estudos",
+  "registro": "e3",
+  "acao": {
+    "Gravar": {
+      "aplicacoes": [
+        {
+          "cadeias": [],
+          "categorias": [],
+          "conclusao": "",
+          "efeito": "",
+          "ferramenta": "msa_tipo1",
+          "id": "a1",
+          "origem": {
+            "tipo": "manual"
+          },
+          "parametros": {
+            "alvo": null,
+            "carta": "",
+            "colunas": [],
+            "data_msa": "2026-05-01",
+            "instrumento": "MIC-02",
+            "lie": null,
+            "lse": null,
+            "outros_abaixo": 0.0,
+            "regras": "",
+            "severidade_critica": 9,
+            "subgrupo": 1,
+            "tolerancia": null
+          },
+          "secoes": [],
+          "tabela": {
+            "colunas": [
+              "Valor"
+            ],
+            "linhas": []
+          },
+          "titulo": "MSA tipo 1 (viés, Cg e Cgk)"
+        }
+      ],
+      "app": "qualidade",
+      "assunto": {
+        "problema": ""
+      },
+      "autor": "",
+      "conclusao": "",
+      "criado": "",
+      "id": "e3",
+      "titulo": "MSA MIC-02"
+    }
+  }
+}

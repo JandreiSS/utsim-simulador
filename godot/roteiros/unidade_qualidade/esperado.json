@@ -59,6 +59,26 @@
     }
   ],
   "hoje": "2026-12-03",
+  "instrumentos": [
+    {
+      "calibrar_ate": "2027-11-20",
+      "codigo": "MIC-02",
+      "msa_ate": "2026-10-28",
+      "msa_em": "2026-05-01"
+    },
+    {
+      "calibrar_ate": "2026-11-01",
+      "codigo": "PAQ-07",
+      "msa_ate": "2027-10-01",
+      "msa_em": "2026-10-01"
+    },
+    {
+      "calibrar_ate": "",
+      "codigo": "RUG-01",
+      "msa_ate": "",
+      "msa_em": ""
+    }
+  ],
   "ncs_abertas": 2,
   "no": "maquina",
   "postos": [

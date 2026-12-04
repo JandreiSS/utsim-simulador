@@ -1,19 +1,19 @@
 {
-  "id": "b4156a91676e3490",
+  "id": "a4b3ca141ba24202",
   "autor": "qualidade",
-  "instante_ms": 1796349950865,
+  "instante_ms": 1796352260221,
   "seq": 23,
   "colecao": "cep_medicoes",
-  "registro": "539324972194e73d",
+  "registro": "579962a9cf453c6a",
   "acao": {
     "Gravar": {
       "autor": "qualidade",
       "caracteristica": "altura",
-      "id": "539324972194e73d",
+      "id": "579962a9cf453c6a",
       "linha": "l3",
       "objeto": "maquina",
       "ordem": 1,
-      "quando": "2026-12-04T02:05:50Z",
+      "quando": "2026-12-04T02:44:20Z",
       "valores": [
         5.0,
         5.1,
