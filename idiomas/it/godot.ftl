@@ -2038,3 +2038,48 @@ godot-espelho-comparar-conteudo = contenuto reale: { $n }
 godot-gd-espelho-vista-real = Vista: la fabbrica reale (specchio del gemello).
 godot-gd-espelho-vista-simulado = Vista: la simulazione del modello; lo specchio resta attivo.
 godot-gd-espelho-vista-comparar = Vista: la simulazione con la fase reale sul pavimento; l'etichetta dice dove la fabbrica e il modello differiscono.
+aba-qual-sem-unidade = Il modello non è in una cartella di unità di UTSim Qualidade: salvalo in modelos/ di un'unità per vedere qui le non conformità e le azioni del nodo.
+aba-qual-erro = Impossibile leggere l'unità di UTSim Qualidade: { $erro }
+aba-qual-unidade = Nell'unità { $unidade } (postazioni: { $postos })
+aba-qual-unidade-sem-posto = Nell'unità { $unidade } (nessuna postazione collegata a questo nodo)
+aba-qual-ncs = { $n ->
+    [0] Nessuna non conformità aperta
+    [one] 1 non conformità aperta
+   *[other] { $n } non conformità aperte
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } scadute
+}
+aba-qual-nc = { $data } · { $defeito } · { $n ->
+    [one] 1 pezzo
+   *[other] { $n } pezzi
+}
+aba-qual-prazo = scadenza { $prazo }
+aba-qual-sem-prazo = senza scadenza
+aba-qual-acoes = { $n ->
+    [0] Nessuna azione aperta
+    [one] 1 azione aperta
+   *[other] { $n } azioni aperte
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } in ritardo
+}
+aba-qual-mais = + { $n } in UTSim Qualidade
+aba-qual-tipo-contencao = Contenimento
+aba-qual-tipo-corretiva = Correttiva
+aba-qual-tipo-preventiva = Preventiva
+aba-qual-tipo-nc = NC
+aba-qual-sem-descricao = senza descrizione
+aba-qual-decidir = decidere cosa fare di { $n ->
+    [one] 1 pezzo
+   *[other] { $n } pezzi
+} ({ $defeito })
+aba-qual-executar = { $disposicao } di { $n ->
+    [one] 1 pezzo
+   *[other] { $n } pezzi
+} ({ $defeito })
+aba-qual-disp-refugo = scarto
+aba-qual-disp-retrabalho = rilavorazione
+aba-qual-disp-concessao = concessione
+aba-qual-disp-devolucao = reso al fornitore
+aba-qual-disp-outra = disposizione

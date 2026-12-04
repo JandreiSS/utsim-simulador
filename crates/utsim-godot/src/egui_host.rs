@@ -945,6 +945,7 @@ mod tests {
                 somente_leitura: None,
                 fadiga: Vec::new(),
                 simulado: None,
+                qualidade: None,
             });
             let (meshes, _) = check_canvas(&mut h, size, 3);
             assert!(meshes > 0);
@@ -1006,6 +1007,7 @@ mod tests {
                 somente_leitura: None,
                 fadiga: Vec::new(),
                 simulado: None,
+                qualidade: None,
             });
             let (meshes, _) = check_canvas(&mut h, size, 3);
             assert!(meshes > 0);

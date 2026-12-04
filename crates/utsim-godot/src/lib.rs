@@ -67,6 +67,8 @@ mod path_godot;
 pub mod pert_view;
 pub mod playback;
 pub mod preferencias;
+/// What UTSim Qualidade recorded for a node, read only (the node's Qualidade tab).
+pub mod qualidade_no;
 pub mod relogio;
 pub mod results;
 pub mod schema;

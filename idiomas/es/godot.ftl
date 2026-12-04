@@ -2035,3 +2035,48 @@ godot-espelho-comparar-conteudo = contenido real: { $n }
 godot-gd-espelho-vista-real = Vista: la fábrica real (espejo del gemelo).
 godot-gd-espelho-vista-simulado = Vista: la simulación del modelo; el espejo sigue activo.
 godot-gd-espelho-vista-comparar = Vista: la simulación con la fase real en el piso; la etiqueta dice dónde la fábrica y el modelo difieren.
+aba-qual-sem-unidade = El modelo no está en una carpeta de unidad de UTSim Qualidade: guárdelo en modelos/ de una unidad para ver aquí las no conformidades y las acciones del nodo.
+aba-qual-erro = No se pudo leer la unidad de UTSim Qualidade: { $erro }
+aba-qual-unidade = En la unidad { $unidade } (puestos: { $postos })
+aba-qual-unidade-sem-posto = En la unidad { $unidade } (ningún puesto ligado a este nodo)
+aba-qual-ncs = { $n ->
+    [0] Ninguna no conformidad abierta
+    [one] 1 no conformidad abierta
+   *[other] { $n } no conformidades abiertas
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } con plazo vencido
+}
+aba-qual-nc = { $data } · { $defeito } · { $n ->
+    [one] 1 pieza
+   *[other] { $n } piezas
+}
+aba-qual-prazo = plazo { $prazo }
+aba-qual-sem-prazo = sin plazo
+aba-qual-acoes = { $n ->
+    [0] Ninguna acción abierta
+    [one] 1 acción abierta
+   *[other] { $n } acciones abiertas
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } atrasada(s)
+}
+aba-qual-mais = + { $n } en UTSim Qualidade
+aba-qual-tipo-contencao = Contención
+aba-qual-tipo-corretiva = Correctiva
+aba-qual-tipo-preventiva = Preventiva
+aba-qual-tipo-nc = NC
+aba-qual-sem-descricao = sin descripción
+aba-qual-decidir = decidir qué hacer con { $n ->
+    [one] 1 pieza
+   *[other] { $n } piezas
+} ({ $defeito })
+aba-qual-executar = { $disposicao } de { $n ->
+    [one] 1 pieza
+   *[other] { $n } piezas
+} ({ $defeito })
+aba-qual-disp-refugo = desecho
+aba-qual-disp-retrabalho = retrabajo
+aba-qual-disp-concessao = concesión
+aba-qual-disp-devolucao = devolución
+aba-qual-disp-outra = disposición

@@ -79,6 +79,8 @@ pub struct PropsView {
     pub somente_leitura: Option<String>,
     /// What the last run says about the object, by tab (`indicadores.rs`).
     pub simulado: Option<crate::ui_abas::Simulado>,
+    /// What UTSim Qualidade recorded for the node (`qualidade_no.rs`); `None`: model not saved.
+    pub qualidade: Option<crate::qualidade_no::ResumoQualidade>,
     /// The fatigue curves of a person with a time study (`ui_fadiga`).
     pub fadiga: Vec<crate::ui_fadiga::CurvaFadiga>,
 }
@@ -2036,6 +2038,7 @@ mod tests {
             somente_leitura: None,
             fadiga: Vec::new(),
             simulado: None,
+            qualidade: None,
         }
     }
 

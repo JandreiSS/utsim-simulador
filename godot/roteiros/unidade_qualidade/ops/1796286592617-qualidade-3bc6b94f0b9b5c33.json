@@ -1,0 +1,28 @@
+{
+  "id": "3bc6b94f0b9b5c33",
+  "autor": "qualidade",
+  "instante_ms": 1796286592617,
+  "seq": 4,
+  "colecao": "nao_conformidades",
+  "registro": "nc1",
+  "acao": {
+    "Gravar": {
+      "autor": "",
+      "caracteristica": "",
+      "custo": 0.0,
+      "data": "2026-11-20",
+      "defeito": "rebarba",
+      "descricao": "",
+      "disposicao": "pendente",
+      "encerrada": false,
+      "id": "nc1",
+      "objeto": "",
+      "oito_d": "d1",
+      "origem": "interna",
+      "posto": "p1",
+      "prazo": "2026-11-25",
+      "quantidade": 12,
+      "responsavel": "Ana"
+    }
+  }
+}

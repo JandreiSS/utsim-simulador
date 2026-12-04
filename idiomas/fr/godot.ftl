@@ -2038,3 +2038,48 @@ godot-espelho-comparar-conteudo = contenu réel : { $n }
 godot-gd-espelho-vista-real = Vue : l'usine réelle (miroir du jumeau).
 godot-gd-espelho-vista-simulado = Vue : la simulation du modèle ; le miroir reste actif.
 godot-gd-espelho-vista-comparar = Vue : la simulation avec la phase réelle au sol ; l'étiquette indique où l'usine et le modèle diffèrent.
+aba-qual-sem-unidade = Le modèle n'est pas dans un dossier d'unité d'UTSim Qualidade : enregistrez-le dans modelos/ d'une unité pour voir ici les non-conformités et les actions du nœud.
+aba-qual-erro = Impossible de lire l'unité d'UTSim Qualidade : { $erro }
+aba-qual-unidade = Dans l'unité { $unidade } (postes : { $postos })
+aba-qual-unidade-sem-posto = Dans l'unité { $unidade } (aucun poste lié à ce nœud)
+aba-qual-ncs = { $n ->
+    [0] Aucune non-conformité ouverte
+    [one] 1 non-conformité ouverte
+   *[other] { $n } non-conformités ouvertes
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } en retard
+}
+aba-qual-nc = { $data } · { $defeito } · { $n ->
+    [one] 1 pièce
+   *[other] { $n } pièces
+}
+aba-qual-prazo = échéance { $prazo }
+aba-qual-sem-prazo = sans échéance
+aba-qual-acoes = { $n ->
+    [0] Aucune action ouverte
+    [one] 1 action ouverte
+   *[other] { $n } actions ouvertes
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } en retard
+}
+aba-qual-mais = + { $n } dans UTSim Qualidade
+aba-qual-tipo-contencao = Confinement
+aba-qual-tipo-corretiva = Corrective
+aba-qual-tipo-preventiva = Préventive
+aba-qual-tipo-nc = NC
+aba-qual-sem-descricao = sans description
+aba-qual-decidir = décider quoi faire de { $n ->
+    [one] 1 pièce
+   *[other] { $n } pièces
+} ({ $defeito })
+aba-qual-executar = { $disposicao } de { $n ->
+    [one] 1 pièce
+   *[other] { $n } pièces
+} ({ $defeito })
+aba-qual-disp-refugo = rebut
+aba-qual-disp-retrabalho = retouche
+aba-qual-disp-concessao = dérogation
+aba-qual-disp-devolucao = retour fournisseur
+aba-qual-disp-outra = disposition

@@ -1,0 +1,40 @@
+{
+  "acoes": [
+    {
+      "prazo": "2026-11-25",
+      "responsavel": "Ana",
+      "tipo": "Disposicao"
+    },
+    {
+      "prazo": "2026-11-30",
+      "responsavel": "Ana",
+      "tipo": "Contencao"
+    },
+    {
+      "prazo": "2099-01-05",
+      "responsavel": "Dora",
+      "tipo": "Contencao"
+    },
+    {
+      "prazo": "2099-01-10",
+      "responsavel": "",
+      "tipo": "Disposicao"
+    },
+    {
+      "prazo": "2099-02-01",
+      "responsavel": "processos",
+      "tipo": "Preventiva"
+    },
+    {
+      "prazo": "",
+      "responsavel": "Caio",
+      "tipo": "Corretiva"
+    }
+  ],
+  "hoje": "2026-12-03",
+  "ncs_abertas": 2,
+  "no": "maquina",
+  "postos": [
+    "Torno 1"
+  ]
+}

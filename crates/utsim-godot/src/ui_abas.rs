@@ -12,7 +12,7 @@
 //! `AbaTrava` (who edits), `AbaErro` (the last refusal) and `AbaSim_<k>` (line `k` of what
 //! the last run says, `indicadores.rs`; `AbaSimNota` above them).
 
-use crate::texto::{fx, tx};
+use crate::texto::{fx, sx, tx, vx};
 use std::collections::HashSet;
 
 use egui::{Button, Label, RichText, Sense, Ui, Vec2};
@@ -141,6 +141,11 @@ pub fn show(
         named(ui, reg, "AbaErro", &r, e);
     }
     abrir_app(ui, reg, out, v.abas[st.abas.aba].0);
+    if v.abas[st.abas.aba].0 == Aba::Qualidade
+        && let Some(q) = &v.qualidade
+    {
+        resumo_qualidade(ui, reg, q);
+    }
     if let Some(s) = &v.simulado {
         simulado(ui, reg, s, st.abas.aba);
     }
@@ -190,6 +195,167 @@ fn abrir_app(ui: &mut Ui, reg: &mut Registry, out: &mut Vec<PropAction>, aba: Ab
     named(ui, reg, &format!("AbaAbrir_{app}"), &r, texto);
     if r.clicked() {
         out.push(PropAction::Aba(AbaAcao::AbrirApp(app.into())));
+    }
+}
+
+/// What UTSim Qualidade recorded for the node (`qualidade_no.rs`), read only, at the top of
+/// the Qualidade tab: the unit and the node's stations, the open NCs and the open actions.
+fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::ResumoQualidade) {
+    use crate::qualidade_no::MAX_LINHAS;
+    let nota = |ui: &mut Ui, reg: &mut Registry, nome: &str, t: &str, cor| {
+        let r = ui.add(Label::new(RichText::new(t).color(cor)).wrap());
+        named(ui, reg, nome, &r, t);
+    };
+    if q.sem_unidade {
+        nota(
+            ui,
+            reg,
+            "AbaQual_Unidade",
+            tx("aba-qual-sem-unidade"),
+            colors::TEXT_WEAK,
+        );
+        ui.separator();
+        return;
+    }
+    if let Some(e) = &q.erro {
+        let t = fx("aba-qual-erro", &[("erro", sx(e.clone()))]);
+        nota(ui, reg, "AbaQual_Unidade", &t, colors::ERROR);
+        ui.separator();
+        return;
+    }
+    let cab = if q.postos.is_empty() {
+        fx(
+            "aba-qual-unidade-sem-posto",
+            &[("unidade", sx(q.unidade.clone()))],
+        )
+    } else {
+        fx(
+            "aba-qual-unidade",
+            &[
+                ("unidade", sx(q.unidade.clone())),
+                ("postos", sx(q.postos.join(", "))),
+            ],
+        )
+    };
+    let r = ui.add(Label::new(RichText::new(&cab).strong().color(colors::HEADING)).wrap());
+    named(ui, reg, "AbaQual_Unidade", &r, &cab);
+    let cor = |atrasada: bool| {
+        if atrasada {
+            colors::ERROR
+        } else {
+            colors::TEXT
+        }
+    };
+    // Open NCs.
+    let t = fx(
+        "aba-qual-ncs",
+        &[
+            ("n", vx(&q.ncs.len())),
+            ("atrasadas", vx(&q.ncs_atrasadas())),
+        ],
+    );
+    nota(ui, reg, "AbaQual_Ncs", &t, colors::TEXT_STRONG);
+    for (k, n) in q.ncs.iter().take(MAX_LINHAS).enumerate() {
+        let mut t = fx(
+            "aba-qual-nc",
+            &[
+                ("data", sx(n.data.clone())),
+                ("defeito", sx(n.defeito.clone())),
+                ("n", vx(&n.quantidade)),
+            ],
+        );
+        if !n.prazo.is_empty() {
+            t = format!(
+                "{t} · {}",
+                fx("aba-qual-prazo", &[("prazo", sx(n.prazo.clone()))])
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(14.0);
+            nota(ui, reg, &format!("AbaQual_Nc_{k}"), &t, cor(n.atrasada));
+        });
+    }
+    mais(ui, q.ncs.len());
+    // Open actions.
+    let t = fx(
+        "aba-qual-acoes",
+        &[
+            ("n", vx(&q.acoes.len())),
+            ("atrasadas", vx(&q.acoes_atrasadas())),
+        ],
+    );
+    nota(ui, reg, "AbaQual_Acoes", &t, colors::TEXT_STRONG);
+    for (k, a) in q.acoes.iter().take(MAX_LINHAS).enumerate() {
+        let mut t = acao_texto(a);
+        if !a.responsavel.is_empty() {
+            t = format!("{t} · {}", a.responsavel);
+        }
+        t = format!(
+            "{t} · {}",
+            if a.prazo.is_empty() {
+                tx("aba-qual-sem-prazo").to_owned()
+            } else {
+                fx("aba-qual-prazo", &[("prazo", sx(a.prazo.clone()))])
+            }
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(14.0);
+            nota(ui, reg, &format!("AbaQual_Acao_{k}"), &t, cor(a.atrasada));
+        });
+    }
+    mais(ui, q.acoes.len());
+    ui.separator();
+}
+
+/// "+ n more in UTSim Qualidade" under a list cut at [`crate::qualidade_no::MAX_LINHAS`].
+fn mais(ui: &mut Ui, total: usize) {
+    let resto = total.saturating_sub(crate::qualidade_no::MAX_LINHAS);
+    if resto > 0 {
+        ui.horizontal(|ui| {
+            ui.add_space(14.0);
+            ui.label(
+                RichText::new(fx("aba-qual-mais", &[("n", vx(&resto))])).color(colors::TEXT_WEAK),
+            );
+        });
+    }
+}
+
+/// "Contenção: Separar o lote (Rebarba no torno)", "NC: decidir o que fazer com 12 peças (rebarba)".
+fn acao_texto(a: &crate::qualidade_no::AcaoAberta) -> String {
+    use crate::qualidade_no::TipoAcao;
+    let tipo = match a.tipo {
+        TipoAcao::Contencao => tx("aba-qual-tipo-contencao"),
+        TipoAcao::Corretiva => tx("aba-qual-tipo-corretiva"),
+        TipoAcao::Preventiva => tx("aba-qual-tipo-preventiva"),
+        TipoAcao::Disposicao => tx("aba-qual-tipo-nc"),
+    };
+    let o_que = match a.tipo {
+        TipoAcao::Disposicao if a.pendente => fx(
+            "aba-qual-decidir",
+            &[("n", vx(&a.quantidade)), ("defeito", sx(a.acao.clone()))],
+        ),
+        TipoAcao::Disposicao => fx(
+            "aba-qual-executar",
+            &[
+                ("disposicao", sx(disposicao(&a.disposicao).to_owned())),
+                ("n", vx(&a.quantidade)),
+                ("defeito", sx(a.acao.clone())),
+            ],
+        ),
+        _ if a.acao.is_empty() => format!("{} ({})", tx("aba-qual-sem-descricao"), a.origem),
+        _ => format!("{} ({})", a.acao, a.origem),
+    };
+    format!("{tipo}: {o_que}")
+}
+
+/// The name of an NC disposition as UTSim Qualidade saves it.
+fn disposicao(d: &str) -> &'static str {
+    match d {
+        "refugo" => tx("aba-qual-disp-refugo"),
+        "retrabalho" => tx("aba-qual-disp-retrabalho"),
+        "concessao" => tx("aba-qual-disp-concessao"),
+        "devolucao" => tx("aba-qual-disp-devolucao"),
+        _ => tx("aba-qual-disp-outra"),
     }
 }
 

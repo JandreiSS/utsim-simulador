@@ -2448,6 +2448,7 @@ mod tests {
                 somente_leitura: None,
                 fadiga: Vec::new(),
                 simulado: None,
+                qualidade: None,
             }
         }
 

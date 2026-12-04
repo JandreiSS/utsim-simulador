@@ -1,0 +1,31 @@
+{
+	"saida": "../capturas",
+	"passos": [
+		{"nota": "Aba Qualidade do nó: o que o UTSim Qualidade gravou na unidade onde o modelo está (só leitura), com as não conformidades abertas e as ações em aberto do nó, e o botão Abrir no UTSim Qualidade."},
+		{"abrir": "unidade_qualidade/modelos/linha.ron"},
+		{"camera": {"alvo": [4.5, 0], "distancia": 14.0, "giro": 0.0, "inclinacao": 0.85}},
+		{"clicar": {"objeto": "maquina"}},
+		{"conferir": {"selecao": ["maquina"], "visivel": ["Aba_Qualidade", "AbaAbrir_qualidade", "AbaQual_Unidade", "AbaQual_Ncs", "AbaQual_Acoes"]}},
+		{"conferir": {"texto": {"controle": "AbaQual_Unidade", "contem": "Fábrica de exemplo"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Unidade", "contem": "Torno 1"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Ncs", "contem": "2 não conformidades abertas, 1 com prazo vencido"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Nc_0", "contem": "diâmetro fora · 3 peças"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Acoes", "contem": "6 ações em aberto, 2 atrasada(s)"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Acao_0", "contem": "NC: decidir o que fazer com 12 peças (rebarba)"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Acao_1", "contem": "Contenção: Separar o lote (Rebarba no torno)"}}},
+		{"conferir": {"visivel": ["AbaQual_Acao_4"], "oculto": ["AbaQual_Acao_5"]}},
+		{"capturar": "g4_qualidade_no_01_resumo"},
+		{"nota": "Outro nó sem posto: a unidade sem posto e as listas vazias. Nas outras abas o resumo não aparece."},
+		{"clicar": {"objeto": "fila"}},
+		{"conferir": {"texto": {"controle": "AbaQual_Unidade", "contem": "nenhum posto ligado"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Ncs", "contem": "Nenhuma não conformidade aberta"}}},
+		{"clicar": {"controle": "Aba_Seguranca"}},
+		{"conferir": {"oculto": ["AbaQual_Unidade"]}},
+		{"clicar": {"controle": "Aba_Qualidade"}},
+		{"nota": "Um modelo novo, fora de qualquer unidade, diz onde salvar."},
+		{"novo": true},
+		{"arrastar": {"de": {"controle": "Biblioteca_Processor"}, "para": {"chao": [0.0, 0.0]}}},
+		{"clicar": {"objeto": "processador"}},
+		{"conferir": {"oculto": ["AbaQual_Unidade"]}}
+	]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "4f6d582aed965209",
+  "autor": "qualidade",
+  "instante_ms": 1796286592629,
+  "seq": 7,
+  "colecao": "nao_conformidades",
+  "registro": "nc4",
+  "acao": {
+    "Gravar": {
+      "autor": "",
+      "caracteristica": "",
+      "custo": 0.0,
+      "data": "2026-11-29",
+      "defeito": "etiqueta",
+      "descricao": "",
+      "disposicao": "pendente",
+      "encerrada": false,
+      "id": "nc4",
+      "objeto": "",
+      "oito_d": null,
+      "origem": "interna",
+      "posto": "p2",
+      "quantidade": 5
+    }
+  }
+}

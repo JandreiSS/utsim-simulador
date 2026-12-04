@@ -2035,3 +2035,48 @@ godot-espelho-comparar-conteudo = real content: { $n }
 godot-gd-espelho-vista-real = View: the real plant (the twin's mirror).
 godot-gd-espelho-vista-simulado = View: the model's simulation; the mirror stays on.
 godot-gd-espelho-vista-comparar = View: the simulation with the real phase on the floor; the label says where the plant and the model differ.
+aba-qual-sem-unidade = The model is not in a UTSim Qualidade unit folder: save it in a unit's modelos/ folder to see the node's non-conformities and actions here.
+aba-qual-erro = Could not read the UTSim Qualidade unit: { $erro }
+aba-qual-unidade = In unit { $unidade } (stations: { $postos })
+aba-qual-unidade-sem-posto = In unit { $unidade } (no station linked to this node)
+aba-qual-ncs = { $n ->
+    [0] No open non-conformity
+    [one] 1 open non-conformity
+   *[other] { $n } open non-conformities
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } past due
+}
+aba-qual-nc = { $data } · { $defeito } · { $n ->
+    [one] 1 part
+   *[other] { $n } parts
+}
+aba-qual-prazo = due { $prazo }
+aba-qual-sem-prazo = no due date
+aba-qual-acoes = { $n ->
+    [0] No open action
+    [one] 1 open action
+   *[other] { $n } open actions
+}{ $atrasadas ->
+    [0] {""}
+   *[other] , { $atrasadas } late
+}
+aba-qual-mais = + { $n } more in UTSim Qualidade
+aba-qual-tipo-contencao = Containment
+aba-qual-tipo-corretiva = Corrective
+aba-qual-tipo-preventiva = Preventive
+aba-qual-tipo-nc = NC
+aba-qual-sem-descricao = no description
+aba-qual-decidir = decide what to do with { $n ->
+    [one] 1 part
+   *[other] { $n } parts
+} ({ $defeito })
+aba-qual-executar = { $disposicao } of { $n ->
+    [one] 1 part
+   *[other] { $n } parts
+} ({ $defeito })
+aba-qual-disp-refugo = scrap
+aba-qual-disp-retrabalho = rework
+aba-qual-disp-concessao = concession
+aba-qual-disp-devolucao = return to supplier
+aba-qual-disp-outra = disposition

@@ -61,6 +61,8 @@ pub struct UtsimUi {
     props_key: Option<(u64, String, Option<String>)>,
     /// The fatigue curves last fitted, by object and its study (`ui_fadiga::chave`).
     fadiga: Option<(String, Vec<crate::ui_fadiga::CurvaFadiga>)>,
+    /// The UTSim Qualidade unit of the model, kept open and read again now and then.
+    qualidade: crate::qualidade_no::Leitor,
     /// The texture of the miniature's `SubViewport` (owned by Godot, never freed here).
     miniature: Option<Rid>,
     /// The library icons: entry id to egui texture, and those textures to Godot's (owned
@@ -112,6 +114,7 @@ impl INode2D for UtsimUi {
             props_on: false,
             props_key: None,
             fadiga: None,
+            qualidade: crate::qualidade_no::Leitor::default(),
             miniature: None,
             icons: HashMap::new(),
             user: HashMap::new(),
@@ -1725,6 +1728,13 @@ impl UtsimUi {
         let notice = d.trava.aviso();
         let key = (d.editor.doc.revision(), self.object.clone(), notice.clone());
         if self.props_key.as_ref() == Some(&key) && self.host.props.is_some() {
+            // Other people's changes in the unit (by the Drive) or the model saved elsewhere.
+            if self.object != "run" && self.qualidade.atualizar(d.editor.doc.path()) {
+                let q = self.qualidade.resumo(d.editor.doc.path(), &self.object);
+                if let Some(pv) = self.host.props.as_mut() {
+                    pv.qualidade = q;
+                }
+            }
             return;
         }
         let props = d.editor.properties(&self.object);
@@ -1773,6 +1783,11 @@ impl UtsimUi {
                 d.editor.tab_fields(&self.object)
             },
             simulado: None,
+            qualidade: if self.object == "run" {
+                None
+            } else {
+                self.qualidade.resumo(d.editor.doc.path(), &self.object)
+            },
             somente_leitura: notice,
             fadiga: {
                 // Fitted again only when the study changes (the fit takes a moment).

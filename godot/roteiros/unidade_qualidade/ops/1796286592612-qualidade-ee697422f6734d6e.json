@@ -1,0 +1,21 @@
+{
+  "id": "ee697422f6734d6e",
+  "autor": "qualidade",
+  "instante_ms": 1796286592612,
+  "seq": 3,
+  "colecao": "postos",
+  "registro": "p3",
+  "acao": {
+    "Gravar": {
+      "area": "",
+      "atividades": [],
+      "descricao": "",
+      "epi": [],
+      "id": "p3",
+      "modelo": "modelos/outra.ron",
+      "nome": "Torno de outro modelo",
+      "objeto": "maquina",
+      "pessoas_expostas": 0
+    }
+  }
+}
