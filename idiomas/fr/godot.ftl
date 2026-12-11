@@ -2105,6 +2105,9 @@ aba-qual-inst-nenhum = Aucun instrument enregistré aux postes de ce nœud.
 aba-qual-inst = Instruments : { $n } au nœud{ $vencidos ->
     [0] {""}
    *[other] , { $vencidos } échu(s)
+}{ $reprovados ->
+    [0] {""}
+   *[other] , { $reprovados } avec MSA refusé
 }
 aba-qual-cal-sem = aucun étalonnage enregistré
 aba-qual-cal-ate = étalonnage jusqu'au { $data }
@@ -2113,4 +2116,7 @@ aba-qual-msa-sem = aucune étude MSA
 aba-qual-msa-sem-data = MSA du { $data } sans validité
 aba-qual-msa-ate = MSA valable jusqu'au { $data }
 aba-qual-msa-vencido = MSA expiré le { $data }
-aba-qual-msa-veredito = verdict du MSA dans UTSim Qualidade
+aba-qual-ver-aprovado = accepté
+aba-qual-ver-condicional = conditionnel
+aba-qual-ver-reprovado = refusé
+aba-qual-ver-sem = sans verdict

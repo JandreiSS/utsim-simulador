@@ -1,0 +1,21 @@
+{
+  "id": "e1253c8e56ed2de7",
+  "autor": "qualidade",
+  "instante_ms": 1797022013028,
+  "seq": 1,
+  "colecao": "postos",
+  "registro": "p1",
+  "acao": {
+    "Gravar": {
+      "area": "",
+      "atividades": [],
+      "descricao": "",
+      "epi": [],
+      "id": "p1",
+      "modelo": "modelos/linha.ron",
+      "nome": "Torno 1",
+      "objeto": "maquina",
+      "pessoas_expostas": 0
+    }
+  }
+}

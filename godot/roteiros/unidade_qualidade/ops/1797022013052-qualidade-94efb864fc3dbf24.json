@@ -1,0 +1,26 @@
+{
+  "id": "94efb864fc3dbf24",
+  "autor": "qualidade",
+  "instante_ms": 1797022013052,
+  "seq": 6,
+  "colecao": "nao_conformidades",
+  "registro": "nc3",
+  "acao": {
+    "Gravar": {
+      "autor": "",
+      "caracteristica": "",
+      "custo": 0.0,
+      "data": "2026-10-02",
+      "defeito": "risco",
+      "descricao": "",
+      "disposicao": "refugo",
+      "encerrada": true,
+      "id": "nc3",
+      "objeto": "",
+      "oito_d": null,
+      "origem": "interna",
+      "posto": "p1",
+      "quantidade": 1
+    }
+  }
+}

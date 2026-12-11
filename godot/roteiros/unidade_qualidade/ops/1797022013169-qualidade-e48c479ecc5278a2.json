@@ -1,0 +1,19 @@
+{
+  "id": "e48c479ecc5278a2",
+  "autor": "qualidade",
+  "instante_ms": 1797022013169,
+  "seq": 28,
+  "colecao": "instrumentos",
+  "registro": "i4",
+  "acao": {
+    "Gravar": {
+      "calibrado_em": "2026-06-01",
+      "codigo": "ETQ-01",
+      "descricao": "",
+      "id": "i4",
+      "intervalo_calibracao": 365,
+      "posto": "p2",
+      "validade_msa": 365
+    }
+  }
+}

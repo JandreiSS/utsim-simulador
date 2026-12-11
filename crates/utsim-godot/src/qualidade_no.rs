@@ -19,20 +19,23 @@
 //! with the next calibration (last calibration plus the interval) and how long the MSA is
 //! valid (the date of the latest MSA study of the Ferramentas that names the instrument,
 //! by its code without case or spaces, plus the instrument's MSA validity), as UTSim
-//! Qualidade's instrument screen computes them. Only dates: the MSA verdict needs the
-//! study's computation, which comes with a newer family, so the tab sends it to the app.
+//! Qualidade's instrument screen computes them. With the verdict of that latest MSA (stage
+//! F2): the family's `instrumentos::linhas` and `msas_dos_estudos`, which compute each study
+//! with `utsim_estudo::calculo::calcular`, the same the app's instrument screen uses.
 //!
-//! The NC, the 8D, the frozen limits, the launches, the instruments and the MSA studies are
-//! read through small local records with only the fields shown, all
+//! The NC, the 8D, the frozen limits and the launches are read through small local records with only the fields shown, all
 //! optional, so a newer app that adds fields is still read. Nothing is written.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
+use utsim_estudo::{ESTUDOS, Estudo};
+use utsim_ferramentas::relatorios::Tone;
 use utsim_posto::pasta::MANIFESTO;
 use utsim_posto::{POSTOS, Posto, Unidade};
 use utsim_qualidade_core::cep::{Conjunto, Origem, fase2};
+use utsim_qualidade_core::instrumentos::{self as inst, Instrumento, linhas, msas_dos_estudos};
 use utsim_qualidade_core::planos::{CONTROLE, LinhaControle};
 use utsim_quality::{Limits, RuleSet};
 
@@ -41,11 +44,6 @@ pub const NCS: &str = "nao_conformidades";
 pub const OITO_D: &str = "oito_d";
 pub const LIMITES: &str = "cep_limites";
 pub const MEDICOES: &str = "cep_medicoes";
-pub const INSTRUMENTOS: &str = "instrumentos";
-pub const ESTUDOS: &str = "estudos";
-
-/// The MSA tools of the Ferramentas (`Ferramenta::e_msa` of the family's `utsim-estudo`).
-const FERRAMENTAS_MSA: [&str; 4] = ["msa", "msa_tipo1", "msa_linearidade", "msa_atributos"];
 
 /// Days before a due date when it starts to show (the app's `instrumentos::AVISO_DIAS`).
 pub const AVISO_DIAS: i64 = 30;
@@ -123,48 +121,6 @@ struct Lancamento {
     valores: Vec<f64>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(default)]
-struct Instrumento {
-    codigo: String,
-    posto: String,
-    calibrado_em: String,
-    intervalo_calibracao: u32,
-    validade_msa: u32,
-}
-
-impl Default for Instrumento {
-    fn default() -> Self {
-        Instrumento {
-            codigo: String::new(),
-            posto: String::new(),
-            calibrado_em: String::new(),
-            intervalo_calibracao: 365,
-            validade_msa: 365,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct ParametrosMsa {
-    instrumento: String,
-    data_msa: String,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct AplicacaoMsa {
-    ferramenta: String,
-    parametros: ParametrosMsa,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct EstudoMsa {
-    aplicacoes: Vec<AplicacaoMsa>,
-}
-
 /// How a due date stands on a day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Prazo {
@@ -198,6 +154,27 @@ pub struct InstrumentoNo {
     /// Until when that MSA is valid (empty without an MSA with date).
     pub msa_ate: String,
     pub msa: Prazo,
+    /// The verdict of that MSA study (`None`: no study, or nothing to compute).
+    pub veredito: Option<Veredito>,
+}
+
+/// The verdict of an MSA study, from the worst tone of its findings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Veredito {
+    Aprovado,
+    Condicional,
+    Reprovado,
+}
+
+impl Veredito {
+    pub fn de(t: Option<Tone>) -> Option<Veredito> {
+        match t? {
+            Tone::Ok => Some(Veredito::Aprovado),
+            Tone::Warn => Some(Veredito::Condicional),
+            Tone::Danger => Some(Veredito::Reprovado),
+            Tone::Info => None,
+        }
+    }
 }
 
 /// The last signal of a control chart.
@@ -302,6 +279,14 @@ impl ResumoQualidade {
         self.instrumentos
             .iter()
             .filter(|i| i.calibracao == Prazo::Vencido || i.msa == Prazo::Vencido)
+            .count()
+    }
+
+    /// Instruments whose latest MSA failed them.
+    pub fn instrumentos_reprovados(&self) -> usize {
+        self.instrumentos
+            .iter()
+            .filter(|i| i.veredito == Some(Veredito::Reprovado))
             .count()
     }
 }
@@ -548,46 +533,28 @@ pub fn do_no(
         r.cep
             .push(cep_da_linha(&l, &no_da_linha, &congelados, &lancamentos));
     }
-    // The instruments of the node's stations.
-    let chave = |c: &str| c.trim().to_lowercase();
-    let msas: Vec<(String, String)> = u
+    // The instruments of the node's stations, with the latest MSA and its verdict.
+    let cadastro: Vec<Instrumento> = u
         .estado()
-        .lista::<EstudoMsa>(ESTUDOS)
-        .into_iter()
-        .flat_map(|e| e.aplicacoes)
-        .filter(|a| FERRAMENTAS_MSA.contains(&a.ferramenta.as_str()))
-        .filter(|a| !a.parametros.instrumento.trim().is_empty())
-        .map(|a| {
-            (
-                chave(&a.parametros.instrumento),
-                a.parametros.data_msa.trim().to_owned(),
-            )
-        })
-        .collect();
-    let mut instrumentos: Vec<Instrumento> = u
-        .estado()
-        .lista::<Instrumento>(INSTRUMENTOS)
+        .lista::<Instrumento>(inst::COLECAO)
         .into_iter()
         .filter(|i| ids.contains(&i.posto.as_str()))
         .collect();
-    instrumentos.sort_by_key(|i| chave(&i.codigo));
-    for i in instrumentos {
-        let k = chave(&i.codigo);
-        let msa_em = msas
-            .iter()
-            .filter(|(c, _)| *c == k)
-            .map(|(_, d)| d.clone())
-            .max()
-            .unwrap_or_default();
-        let calibrar_ate = somar_dias(&i.calibrado_em, i.intervalo_calibracao);
-        let msa_ate = somar_dias(&msa_em, i.validade_msa);
+    let estudos: Vec<Estudo> = u.estado().lista(ESTUDOS);
+    // Only the registered ones: `linhas` also lists codes that only appear in studies.
+    for l in linhas(&cadastro, &msas_dos_estudos(&estudos)) {
+        if !l.cadastrado {
+            continue;
+        }
+        let msa = l.ultimo_msa.as_ref();
         r.instrumentos.push(InstrumentoNo {
-            codigo: i.codigo.clone(),
-            calibracao: Prazo::de(&calibrar_ate, hoje),
-            calibrar_ate,
-            msa: Prazo::de(&msa_ate, hoje),
-            msa_em,
-            msa_ate,
+            codigo: l.instrumento.codigo.clone(),
+            calibracao: Prazo::de(&l.calibrar_ate, hoje),
+            msa: Prazo::de(&l.msa_ate, hoje),
+            msa_em: msa.map(|m| m.data.clone()).unwrap_or_default(),
+            veredito: Veredito::de(msa.and_then(|m| m.veredito)),
+            calibrar_ate: l.calibrar_ate,
+            msa_ate: l.msa_ate,
         });
     }
     r.postos = postos.into_iter().map(|p| p.nome).collect();
@@ -825,6 +792,11 @@ mod tests {
                 serde_json::json!({
                     "codigo": i.codigo, "calibrar_ate": i.calibrar_ate,
                     "msa_ate": i.msa_ate, "msa_em": i.msa_em,
+                    "veredito": i.veredito.map(|v| match v {
+                        Veredito::Aprovado => "Ok",
+                        Veredito::Condicional => "Warn",
+                        Veredito::Reprovado => "Danger",
+                    }),
                 })
             })
             .collect();
@@ -843,6 +815,7 @@ mod tests {
             ]
         );
         assert_eq!(r.instrumentos_vencidos(), 2);
+        assert_eq!(r.instrumentos_reprovados(), 1);
     }
 
     #[test]

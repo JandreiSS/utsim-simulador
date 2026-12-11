@@ -1,0 +1,28 @@
+{
+  "id": "e83db138a7152b9f",
+  "autor": "qualidade",
+  "instante_ms": 1797022013082,
+  "seq": 14,
+  "colecao": "plano_controle",
+  "registro": "l3",
+  "acao": {
+    "Gravar": {
+      "alvo": null,
+      "caracteristica": "altura",
+      "carta": "imr",
+      "frequencia": "",
+      "id": "l3",
+      "lie": null,
+      "linha_fmea": "",
+      "lse": null,
+      "metodo": "",
+      "msa_aprovado": null,
+      "objeto_modelo": null,
+      "posto": "p1",
+      "reacao": "parar e medir 5",
+      "sigma_medicao": null,
+      "tamanho_amostra": 1,
+      "unidade": "mm"
+    }
+  }
+}

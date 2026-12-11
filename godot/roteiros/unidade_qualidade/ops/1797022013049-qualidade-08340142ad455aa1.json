@@ -1,0 +1,27 @@
+{
+  "id": "08340142ad455aa1",
+  "autor": "qualidade",
+  "instante_ms": 1797022013049,
+  "seq": 5,
+  "colecao": "nao_conformidades",
+  "registro": "nc2",
+  "acao": {
+    "Gravar": {
+      "autor": "",
+      "caracteristica": "",
+      "custo": 0.0,
+      "data": "2026-11-28",
+      "defeito": "diâmetro fora",
+      "descricao": "",
+      "disposicao": "retrabalho",
+      "encerrada": false,
+      "id": "nc2",
+      "objeto": "maquina",
+      "oito_d": "d2",
+      "origem": "interna",
+      "posto": "",
+      "prazo": "2099-01-10",
+      "quantidade": 3
+    }
+  }
+}

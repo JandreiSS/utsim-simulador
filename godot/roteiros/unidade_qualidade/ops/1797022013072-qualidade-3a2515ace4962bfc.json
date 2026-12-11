@@ -1,0 +1,45 @@
+{
+  "id": "3a2515ace4962bfc",
+  "autor": "qualidade",
+  "instante_ms": 1797022013072,
+  "seq": 11,
+  "colecao": "oito_d",
+  "registro": "d4",
+  "acao": {
+    "Gravar": {
+      "aberto_em": "",
+      "acoes": [],
+      "causas": [],
+      "contencao": [
+        {
+          "acao": "Conferir etiquetas",
+          "feita": false,
+          "prazo": "2026-11-01",
+          "responsavel": ""
+        }
+      ],
+      "encerrado_em": "",
+      "equipe": [],
+      "id": "d4",
+      "ideia_seis_sigma": null,
+      "licoes": "",
+      "lider": "",
+      "origem": "",
+      "porques": [],
+      "posto": "p2",
+      "prevencao": {
+        "fmea_atualizado": false,
+        "outros_processos": "",
+        "plano_controle_atualizado": false
+      },
+      "problema": {
+        "como_percebido": "",
+        "o_que": "",
+        "onde": "",
+        "quando": "",
+        "quanto": ""
+      },
+      "titulo": "Outro nó"
+    }
+  }
+}

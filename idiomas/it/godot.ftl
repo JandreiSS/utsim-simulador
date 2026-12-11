@@ -2105,6 +2105,9 @@ aba-qual-inst-nenhum = Nessuno strumento registrato nelle postazioni di questo n
 aba-qual-inst = Strumenti: { $n } nel nodo{ $vencidos ->
     [0] {""}
    *[other] , { $vencidos } scaduti
+}{ $reprovados ->
+    [0] {""}
+   *[other] , { $reprovados } con MSA non superato
 }
 aba-qual-cal-sem = nessuna taratura registrata
 aba-qual-cal-ate = taratura fino al { $data }
@@ -2113,4 +2116,7 @@ aba-qual-msa-sem = nessuno studio MSA
 aba-qual-msa-sem-data = MSA del { $data } senza validità
 aba-qual-msa-ate = MSA valido fino al { $data }
 aba-qual-msa-vencido = MSA scaduto il { $data }
-aba-qual-msa-veredito = verdetto del MSA in UTSim Qualidade
+aba-qual-ver-aprovado = superato
+aba-qual-ver-condicional = condizionale
+aba-qual-ver-reprovado = non superato
+aba-qual-ver-sem = senza verdetto

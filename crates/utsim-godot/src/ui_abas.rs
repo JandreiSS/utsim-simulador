@@ -324,7 +324,8 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
             nota(ui, reg, &format!("AbaQual_Cep_{k}"), &t, cor);
         });
     }
-    // Measuring instruments of the node's stations: calibration and MSA due dates.
+    // Measuring instruments of the node's stations: calibration and MSA due dates, and the
+    // verdict of the latest MSA.
     let t = if q.instrumentos.is_empty() {
         tx("aba-qual-inst-nenhum").to_owned()
     } else {
@@ -333,6 +334,7 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
             &[
                 ("n", vx(&q.instrumentos.len())),
                 ("vencidos", vx(&q.instrumentos_vencidos())),
+                ("reprovados", vx(&q.instrumentos_reprovados())),
             ],
         )
     };
@@ -344,19 +346,14 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
             nota(ui, reg, &format!("AbaQual_Inst_{k}"), &t, cor);
         });
     }
-    if !q.instrumentos.is_empty() {
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(14.0);
-            ui.label(RichText::new(tx("aba-qual-msa-veredito")).color(colors::TEXT_WEAK));
-        });
-    }
     ui.separator();
 }
 
-/// An instrument's line: the next calibration and how long the MSA is valid, red when one
-/// is past due and amber when one is due within 30 days.
+/// An instrument's line: the next calibration, how long the MSA is valid and its verdict;
+/// red when one is past due or the MSA failed, amber when one is due within 30 days or the
+/// MSA is conditional.
 fn instrumento_texto(i: &crate::qualidade_no::InstrumentoNo) -> (String, egui::Color32) {
-    use crate::qualidade_no::Prazo;
+    use crate::qualidade_no::{Prazo, Veredito};
     let data = |d: &str| [("data", sx(d.to_owned()))];
     let cal = match i.calibracao {
         Prazo::SemData => tx("aba-qual-cal-sem").to_owned(),
@@ -369,9 +366,26 @@ fn instrumento_texto(i: &crate::qualidade_no::InstrumentoNo) -> (String, egui::C
         Prazo::Vencido => fx("aba-qual-msa-vencido", &data(&i.msa_ate)),
         _ => fx("aba-qual-msa-ate", &data(&i.msa_ate)),
     };
-    let cor = if i.calibracao == Prazo::Vencido || i.msa == Prazo::Vencido {
+    let msa = if i.msa_em.is_empty() {
+        msa
+    } else {
+        let v = match i.veredito {
+            Some(Veredito::Aprovado) => tx("aba-qual-ver-aprovado"),
+            Some(Veredito::Condicional) => tx("aba-qual-ver-condicional"),
+            Some(Veredito::Reprovado) => tx("aba-qual-ver-reprovado"),
+            None => tx("aba-qual-ver-sem"),
+        };
+        format!("{msa}, {v}")
+    };
+    let cor = if i.calibracao == Prazo::Vencido
+        || i.msa == Prazo::Vencido
+        || i.veredito == Some(Veredito::Reprovado)
+    {
         colors::ERROR
-    } else if i.calibracao == Prazo::AVencer || i.msa == Prazo::AVencer {
+    } else if i.calibracao == Prazo::AVencer
+        || i.msa == Prazo::AVencer
+        || i.veredito == Some(Veredito::Condicional)
+    {
         colors::WARNING
     } else {
         colors::TEXT

@@ -2102,6 +2102,9 @@ aba-qual-inst-nenhum = Ningún instrumento registrado en los puestos de este nod
 aba-qual-inst = Instrumentos: { $n } en el nodo{ $vencidos ->
     [0] {""}
    *[other] , { $vencidos } con plazo vencido
+}{ $reprovados ->
+    [0] {""}
+   *[other] , { $reprovados } con MSA reprobado
 }
 aba-qual-cal-sem = sin calibración registrada
 aba-qual-cal-ate = calibración hasta { $data }
@@ -2110,4 +2113,7 @@ aba-qual-msa-sem = sin estudio MSA
 aba-qual-msa-sem-data = MSA del { $data } sin validez
 aba-qual-msa-ate = MSA válido hasta { $data }
 aba-qual-msa-vencido = MSA vencido el { $data }
-aba-qual-msa-veredito = veredicto del MSA en UTSim Qualidade
+aba-qual-ver-aprovado = aprobado
+aba-qual-ver-condicional = condicional
+aba-qual-ver-reprovado = reprobado
+aba-qual-ver-sem = sin veredicto

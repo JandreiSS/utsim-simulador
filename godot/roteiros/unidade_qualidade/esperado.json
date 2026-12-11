@@ -64,19 +64,22 @@
       "calibrar_ate": "2027-11-20",
       "codigo": "MIC-02",
       "msa_ate": "2026-10-28",
-      "msa_em": "2026-05-01"
+      "msa_em": "2026-05-01",
+      "veredito": "Warn"
     },
     {
       "calibrar_ate": "2026-11-01",
       "codigo": "PAQ-07",
       "msa_ate": "2027-10-01",
-      "msa_em": "2026-10-01"
+      "msa_em": "2026-10-01",
+      "veredito": "Danger"
     },
     {
       "calibrar_ate": "",
       "codigo": "RUG-01",
       "msa_ate": "",
-      "msa_em": ""
+      "msa_em": "",
+      "veredito": null
     }
   ],
   "ncs_abertas": 2,

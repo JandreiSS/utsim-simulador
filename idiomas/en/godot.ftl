@@ -2102,6 +2102,9 @@ aba-qual-inst-nenhum = No instrument registered at this node's stations.
 aba-qual-inst = Instruments: { $n } at the node{ $vencidos ->
     [0] {""}
    *[other] , { $vencidos } past due
+}{ $reprovados ->
+    [0] {""}
+   *[other] , { $reprovados } with a failed MSA
 }
 aba-qual-cal-sem = no calibration recorded
 aba-qual-cal-ate = calibration due { $data }
@@ -2110,4 +2113,7 @@ aba-qual-msa-sem = no MSA study
 aba-qual-msa-sem-data = MSA of { $data } with no validity
 aba-qual-msa-ate = MSA valid until { $data }
 aba-qual-msa-vencido = MSA expired on { $data }
-aba-qual-msa-veredito = MSA verdict in UTSim Qualidade
+aba-qual-ver-aprovado = passed
+aba-qual-ver-condicional = conditional
+aba-qual-ver-reprovado = failed
+aba-qual-ver-sem = no verdict

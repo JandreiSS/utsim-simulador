@@ -1,0 +1,19 @@
+{
+  "id": "470418676e8c3c4c",
+  "autor": "qualidade",
+  "instante_ms": 1797022013165,
+  "seq": 27,
+  "colecao": "instrumentos",
+  "registro": "i3",
+  "acao": {
+    "Gravar": {
+      "calibrado_em": "",
+      "codigo": "RUG-01",
+      "descricao": "",
+      "id": "i3",
+      "intervalo_calibracao": 365,
+      "posto": "p1",
+      "validade_msa": 365
+    }
+  }
+}
