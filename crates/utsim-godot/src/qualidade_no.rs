@@ -23,27 +23,29 @@
 //! F2): the family's `instrumentos::linhas` and `msas_dos_estudos`, which compute each study
 //! with `utsim_estudo::calculo::calcular`, the same the app's instrument screen uses.
 //!
-//! The NC, the 8D, the frozen limits and the launches are read through small local records with only the fields shown, all
+//! Since stage F3 the rules are the family's (`utsim_qualidade_core`): `no::do_no` gives the
+//! node's stations, control-plan lines, NCs and open 8Ds; `acoes::em_aberto` the open
+//! actions; `coleta` the limits of a line, its launches and subgroups; `instrumentos` the
+//! instruments. The same functions the app uses, so the tab and the app cannot disagree.
+//!
+//! Before F3, the NC, the 8D, the frozen limits and the launches were read through small local records with only the fields shown, all
 //! optional, so a newer app that adds fields is still read. Nothing is written.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
 use utsim_estudo::{ESTUDOS, Estudo};
 use utsim_ferramentas::relatorios::Tone;
 use utsim_posto::pasta::MANIFESTO;
 use utsim_posto::{POSTOS, Posto, Unidade};
+use utsim_qualidade_core::acoes::{self, Tipo};
 use utsim_qualidade_core::cep::{Conjunto, Origem, fase2};
+use utsim_qualidade_core::coleta::{self, LIMITES, Lancamento, LimitesCongelados, MEDICOES};
 use utsim_qualidade_core::instrumentos::{self as inst, Instrumento, linhas, msas_dos_estudos};
-use utsim_qualidade_core::planos::{CONTROLE, LinhaControle};
-use utsim_quality::{Limits, RuleSet};
-
-/// Collections of UTSim Qualidade.
-pub const NCS: &str = "nao_conformidades";
-pub const OITO_D: &str = "oito_d";
-pub const LIMITES: &str = "cep_limites";
-pub const MEDICOES: &str = "cep_medicoes";
+use utsim_qualidade_core::nc::Disposicao;
+use utsim_qualidade_core::no::do_no as no_na_unidade;
+use utsim_qualidade_core::planos::LinhaControle;
+use utsim_quality::RuleSet;
 
 /// Days before a due date when it starts to show (the app's `instrumentos::AVISO_DIAS`).
 pub const AVISO_DIAS: i64 = 30;
@@ -53,73 +55,6 @@ pub const RELER: Duration = Duration::from_secs(4);
 
 /// Lines of each list shown in the tab.
 pub const MAX_LINHAS: usize = 5;
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Nc {
-    id: String,
-    data: String,
-    posto: String,
-    objeto: String,
-    defeito: String,
-    quantidade: u32,
-    disposicao: String,
-    encerrada: bool,
-    responsavel: String,
-    prazo: String,
-    oito_d: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Tarefa {
-    acao: String,
-    responsavel: String,
-    prazo: String,
-    feita: bool,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Corretiva {
-    tarefa: Tarefa,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Prevencao {
-    acoes: Vec<Tarefa>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct OitoD {
-    id: String,
-    titulo: String,
-    posto: String,
-    contencao: Vec<Tarefa>,
-    acoes: Vec<Corretiva>,
-    prevencao: Prevencao,
-    encerrado_em: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct Congelados {
-    #[serde(default)]
-    caracteristica: String,
-    #[serde(default)]
-    objeto: String,
-    limites: Limits,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Lancamento {
-    linha: String,
-    quando: String,
-    ordem: usize,
-    valores: Vec<f64>,
-}
 
 /// How a due date stands on a day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,6 +151,8 @@ pub enum TipoAcao {
     Preventiva,
     /// An open NC: decide or carry out what is done with the parts.
     Disposicao,
+    /// A customer complaint: answer within the customer's deadline.
+    Resposta,
 }
 
 /// An open NC of the node.
@@ -226,13 +163,16 @@ pub struct NcAberta {
     pub quantidade: u32,
     pub prazo: String,
     pub atrasada: bool,
+    /// Who was operating when it was made (empty: not said).
+    pub operador: String,
 }
 
 /// An open action of the node.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AcaoAberta {
     pub tipo: TipoAcao,
-    /// What to do (empty: the 8D task has no text; for an NC, the defect).
+    /// What to do (empty: the 8D task has no text; for an NC, the defect; for an answer, the
+    /// customer, or the defect without one).
     pub acao: String,
     pub responsavel: String,
     pub prazo: String,
@@ -241,8 +181,8 @@ pub struct AcaoAberta {
     pub atrasada: bool,
     /// The NC still has no decision on the parts.
     pub pendente: bool,
-    /// What was decided for the NC's parts (`refugo`, `retrabalho`...), as the app saves it.
-    pub disposicao: String,
+    /// What was decided for the NC's parts.
+    pub disposicao: Disposicao,
     pub quantidade: u32,
 }
 
@@ -300,12 +240,8 @@ pub fn achar_unidade(modelo: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// A date `AAAA-MM-DD` (as text) passed in `hoje`.
-fn atrasado(prazo: &str, hoje: &str) -> bool {
-    let p = prazo.trim();
-    p.len() == 10 && hoje.len() == 10 && p < hoje
-}
-
+/// The path, canonical and without the long-path prefix (to compare unit folders).
+#[cfg(test)]
 fn sem_prefixo(p: &Path) -> PathBuf {
     let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"))
@@ -324,55 +260,28 @@ fn nome_da_unidade(raiz: &Path) -> String {
         })
 }
 
-/// The subgroup size of frozen limits (1 for individual values); `None` for attribute charts.
-fn tamanho(l: &Limits) -> Option<usize> {
-    match l {
-        Limits::Variables { n, .. } => Some((*n).max(1)),
-        Limits::Fixed { .. } => Some(1),
-        _ => None,
-    }
-}
-
-/// The control chart of line `l`: its limits, its launches in order and phase II.
+/// The control chart of line `l`: its limits ([`coleta::limites_da_linha`]), its launches
+/// in order ([`coleta::da_linha`]) cut into subgroups, and phase II.
 fn cep_da_linha(
     l: &LinhaControle,
-    no_da_linha: &str,
-    congelados: &[Congelados],
+    postos: &[Posto],
+    congelados: &[LimitesCongelados],
     lancamentos: &[Lancamento],
 ) -> CepCaracteristica {
-    let nome = l.caracteristica.trim();
     let mut r = CepCaracteristica {
         caracteristica: l.caracteristica.clone(),
         ..CepCaracteristica::default()
     };
-    let todos: Vec<&Congelados> = congelados
-        .iter()
-        .filter(|c| c.caracteristica == nome)
-        .collect();
-    let reg = todos
-        .iter()
-        .find(|c| !no_da_linha.is_empty() && c.objeto == no_da_linha)
-        .or_else(|| todos.iter().find(|c| c.objeto.is_empty()))
-        .or(if todos.len() == 1 {
-            todos.first()
-        } else {
-            None
-        });
-    let Some(reg) = reg else {
+    let Some(reg) = coleta::limites_da_linha(l, postos, congelados) else {
         r.sem_limites = true;
         return r;
     };
-    let Some(n) = tamanho(&reg.limites) else {
+    let Some(n) = coleta::tamanho(&reg.limites) else {
         r.atributos = true;
         return r;
     };
-    let mut meus: Vec<&Lancamento> = lancamentos.iter().filter(|x| x.linha == l.id).collect();
-    meus.sort_by(|a, b| a.quando.cmp(&b.quando).then(a.ordem.cmp(&b.ordem)));
-    let valores: Vec<f64> = meus
-        .iter()
-        .flat_map(|x| x.valores.iter().copied())
-        .collect();
-    let subgrupos: Vec<Vec<f64>> = valores.chunks_exact(n).map(<[f64]>::to_vec).collect();
+    let meus = coleta::da_linha(lancamentos, &l.id);
+    let subgrupos = coleta::subgrupos(&meus, n);
     r.subgrupos = subgrupos.len();
     if subgrupos.is_empty() {
         return r;
@@ -399,23 +308,13 @@ fn cep_da_linha(
             }
         }
     }
-    r.ultimo = ultimo.map(|(subgrupo, painel, regra)| {
-        // The launch that brought the subgroup.
-        let mut ate = 0;
-        let data = meus
-            .iter()
-            .find(|x| {
-                ate += x.valores.len();
-                ate / n >= subgrupo
-            })
-            .map(|x| x.quando.chars().take(10).collect())
-            .unwrap_or_default();
-        SinalCep {
-            subgrupo,
-            painel,
-            regra,
-            data,
-        }
+    r.ultimo = ultimo.map(|(subgrupo, painel, regra)| SinalCep {
+        subgrupo,
+        painel,
+        regra,
+        data: coleta::lancamento_do_subgrupo(&meus, n, subgrupo)
+            .map(|x| x.dia().to_owned())
+            .unwrap_or_default(),
     });
     r
 }
@@ -433,105 +332,59 @@ pub fn do_no(
         unidade: nome_da_unidade(u.raiz()),
         ..ResumoQualidade::default()
     };
-    let este = sem_prefixo(modelo);
-    let mesmo_modelo = |m: &Option<String>| match m.as_deref().map(str::trim) {
-        None | Some("") => true,
-        Some(m) => sem_prefixo(&u.caminho_modelo(m)) == este,
-    };
-    let postos: Vec<Posto> = u
-        .estado()
-        .lista::<Posto>(POSTOS)
-        .into_iter()
-        .filter(|p| p.objeto.as_deref() == Some(no) && mesmo_modelo(&p.modelo))
-        .collect();
-    let ids: Vec<&str> = postos.iter().map(|p| p.id.as_str()).collect();
-    let ncs: Vec<Nc> = u
-        .estado()
-        .lista::<Nc>(NCS)
-        .into_iter()
-        .filter(|n| n.objeto == no || ids.contains(&n.posto.as_str()))
-        .collect();
-    let das_ncs: Vec<&str> = ncs.iter().filter_map(|n| n.oito_d.as_deref()).collect();
-    let oitos: Vec<OitoD> = u
-        .estado()
-        .lista::<OitoD>(OITO_D)
-        .into_iter()
-        .filter(|d| d.encerrado_em.trim().is_empty())
-        .filter(|d| ids.contains(&d.posto.as_str()) || das_ncs.contains(&d.id.as_str()))
-        .collect();
-    for d in &oitos {
-        let listas: [(TipoAcao, Vec<&Tarefa>); 3] = [
-            (TipoAcao::Contencao, d.contencao.iter().collect()),
-            (
-                TipoAcao::Corretiva,
-                d.acoes.iter().map(|a| &a.tarefa).collect(),
+    let n = no_na_unidade(u, Some(modelo), no, caracteristicas);
+    let ids = n.ids();
+    // The open actions, by deadline, as the app's list of actions.
+    for a in acoes::em_aberto(&n.oito_d, &n.ncs) {
+        let nc = a.nc.and_then(|i| n.ncs.get(i));
+        let tipo = match a.tipo {
+            Tipo::Contencao => TipoAcao::Contencao,
+            Tipo::Corretiva => TipoAcao::Corretiva,
+            Tipo::Preventiva => TipoAcao::Preventiva,
+            Tipo::Disposicao => TipoAcao::Disposicao,
+            Tipo::Resposta => TipoAcao::Resposta,
+        };
+        let (acao, origem) = match nc {
+            Some(c) => (
+                if tipo == TipoAcao::Resposta && !c.cliente.trim().is_empty() {
+                    c.cliente.trim().to_owned()
+                } else {
+                    c.defeito.clone()
+                },
+                format!("{} {}", c.data, c.defeito).trim().to_owned(),
             ),
-            (TipoAcao::Preventiva, d.prevencao.acoes.iter().collect()),
-        ];
-        for (tipo, tarefas) in listas {
-            for t in tarefas.into_iter().filter(|t| !t.feita) {
-                r.acoes.push(AcaoAberta {
-                    tipo,
-                    acao: t.acao.trim().to_owned(),
-                    responsavel: t.responsavel.clone(),
-                    prazo: t.prazo.trim().to_owned(),
-                    origem: d.titulo.clone(),
-                    atrasada: atrasado(&t.prazo, hoje),
-                    pendente: false,
-                    disposicao: String::new(),
-                    quantidade: 0,
-                });
-            }
-        }
-    }
-    // The actions in the app's order (8D tasks, then the NCs by id), the NCs newest first.
-    for n in ncs.iter().filter(|n| !n.encerrada) {
+            None => (a.tarefa.trim().to_owned(), a.titulo.clone()),
+        };
         r.acoes.push(AcaoAberta {
-            tipo: TipoAcao::Disposicao,
-            acao: n.defeito.clone(),
-            responsavel: n.responsavel.clone(),
-            prazo: n.prazo.trim().to_owned(),
-            origem: format!("{} {}", n.data, n.defeito).trim().to_owned(),
-            atrasada: atrasado(&n.prazo, hoje),
-            pendente: n.disposicao.is_empty() || n.disposicao == "pendente",
-            disposicao: n.disposicao.clone(),
-            quantidade: n.quantidade,
-        });
-        r.ncs.push(NcAberta {
-            data: n.data.clone(),
-            defeito: n.defeito.clone(),
-            quantidade: n.quantidade,
-            prazo: n.prazo.trim().to_owned(),
-            atrasada: atrasado(&n.prazo, hoje),
+            tipo,
+            acao,
+            responsavel: a.responsavel.clone(),
+            prazo: a.prazo.trim().to_owned(),
+            origem,
+            atrasada: acoes::situacao(&a.prazo, hoje).atrasada(),
+            pendente: tipo == TipoAcao::Disposicao && nc.is_some_and(|c| c.disposicao_pendente()),
+            disposicao: nc.map_or(Disposicao::Pendente, |c| c.disposicao),
+            quantidade: nc.map_or(0, |c| c.quantidade),
         });
     }
-    r.ncs.sort_by(|a, b| b.data.cmp(&a.data));
-    // By deadline, the oldest first; no deadline at the end.
-    r.acoes
-        .sort_by(|a, b| (a.prazo.is_empty(), &a.prazo).cmp(&(b.prazo.is_empty(), &b.prazo)));
+    // The open NCs, newest first.
+    for c in n.ncs_abertas() {
+        r.ncs.push(NcAberta {
+            data: c.data.clone(),
+            defeito: c.defeito.clone(),
+            quantidade: c.quantidade,
+            prazo: c.prazo.trim().to_owned(),
+            atrasada: c.atrasada(hoje),
+            operador: c.operador.trim().to_owned(),
+        });
+    }
     // The control charts of the node's control-plan lines.
-    let congelados: Vec<Congelados> = u.estado().lista(LIMITES);
+    let congelados: Vec<LimitesCongelados> = u.estado().lista(LIMITES);
     let lancamentos: Vec<Lancamento> = u.estado().lista(MEDICOES);
     let todos_postos: Vec<Posto> = u.estado().lista(POSTOS);
-    for l in u
-        .estado()
-        .lista::<LinhaControle>(CONTROLE)
-        .into_iter()
-        .filter(|l| ids.contains(&l.posto.as_str()) || caracteristicas.contains(&l.caracteristica))
-    {
-        let no_da_linha = l
-            .objeto_modelo
-            .clone()
-            .filter(|o| !o.is_empty())
-            .or_else(|| {
-                todos_postos
-                    .iter()
-                    .find(|p| p.id == l.posto)
-                    .and_then(|p| p.objeto.clone())
-            })
-            .unwrap_or_default();
+    for l in &n.controle {
         r.cep
-            .push(cep_da_linha(&l, &no_da_linha, &congelados, &lancamentos));
+            .push(cep_da_linha(l, &todos_postos, &congelados, &lancamentos));
     }
     // The instruments of the node's stations, with the latest MSA and its verdict.
     let cadastro: Vec<Instrumento> = u
@@ -557,7 +410,7 @@ pub fn do_no(
             msa_ate: l.msa_ate,
         });
     }
-    r.postos = postos.into_iter().map(|p| p.nome).collect();
+    r.postos = n.postos.iter().map(|p| p.nome.clone()).collect();
     r
 }
 
@@ -727,6 +580,7 @@ mod tests {
             TipoAcao::Corretiva => "Corretiva",
             TipoAcao::Preventiva => "Preventiva",
             TipoAcao::Disposicao => "Disposicao",
+            TipoAcao::Resposta => "Resposta",
         };
         let lidas: Vec<(String, String, String)> = r
             .acoes
@@ -745,6 +599,15 @@ mod tests {
         assert_eq!(lidas, do_app);
         // The newest NC first; the late ones on 2026-12-03.
         assert_eq!(r.ncs[0].defeito, "diâmetro fora");
+        // Who was operating, as the app saved it (family v0.24.0).
+        let operadores: Vec<&str> = r.ncs.iter().map(|n| n.operador.as_str()).collect();
+        let do_app: Vec<&str> = esperado["operadores"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o.as_str().unwrap())
+            .collect();
+        assert_eq!(operadores, do_app);
         assert_eq!((r.ncs_atrasadas(), r.acoes_atrasadas()), (1, 2));
         let nc = r
             .acoes
@@ -758,8 +621,8 @@ mod tests {
             .rfind(|a| a.tipo == TipoAcao::Disposicao)
             .unwrap();
         assert_eq!(
-            (nc2.pendente, nc2.disposicao.as_str()),
-            (false, "retrabalho")
+            (nc2.pendente, nc2.disposicao),
+            (false, Disposicao::Retrabalho)
         );
         // The control charts: the same subgroups and last signal as the app's collection.
         let cep: Vec<serde_json::Value> = r
@@ -881,6 +744,7 @@ mod tests {
         assert_eq!(data_de_dias(0), "1970-01-01");
         assert_eq!(data_de_dias(19_723), "2024-01-01");
         assert_eq!(data_de_dias(19_782), "2024-02-29");
+        use utsim_qualidade_core::nc::atrasado;
         assert!(atrasado("2026-11-30", "2026-12-03"));
         assert!(!atrasado("2026-12-03", "2026-12-03") && !atrasado("", "2026-12-03"));
         for d in [0, 19_723, 19_782, 20_790, -1, 47_482] {

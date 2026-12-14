@@ -2055,6 +2055,7 @@ aba-qual-nc = { $data } · { $defeito } · { $n ->
    *[other] { $n } pezzi
 }
 aba-qual-prazo = scadenza { $prazo }
+aba-qual-operador = operatore: { $nome }
 aba-qual-sem-prazo = senza scadenza
 aba-qual-acoes = { $n ->
     [0] Nessuna azione aperta
@@ -2069,6 +2070,7 @@ aba-qual-tipo-contencao = Contenimento
 aba-qual-tipo-corretiva = Correttiva
 aba-qual-tipo-preventiva = Preventiva
 aba-qual-tipo-nc = NC
+aba-qual-tipo-resposta = Risposta al cliente
 aba-qual-sem-descricao = senza descrizione
 aba-qual-decidir = decidere cosa fare di { $n ->
     [one] 1 pezzo

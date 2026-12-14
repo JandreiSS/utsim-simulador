@@ -264,6 +264,12 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
                 ("n", vx(&n.quantidade)),
             ],
         );
+        if !n.operador.is_empty() {
+            t = format!(
+                "{t} · {}",
+                fx("aba-qual-operador", &[("nome", sx(n.operador.clone()))])
+            );
+        }
         if !n.prazo.is_empty() {
             t = format!(
                 "{t} · {}",
@@ -472,6 +478,7 @@ fn acao_texto(a: &crate::qualidade_no::AcaoAberta) -> String {
         TipoAcao::Corretiva => tx("aba-qual-tipo-corretiva"),
         TipoAcao::Preventiva => tx("aba-qual-tipo-preventiva"),
         TipoAcao::Disposicao => tx("aba-qual-tipo-nc"),
+        TipoAcao::Resposta => tx("aba-qual-tipo-resposta"),
     };
     let o_que = match a.tipo {
         TipoAcao::Disposicao if a.pendente => fx(
@@ -481,7 +488,7 @@ fn acao_texto(a: &crate::qualidade_no::AcaoAberta) -> String {
         TipoAcao::Disposicao => fx(
             "aba-qual-executar",
             &[
-                ("disposicao", sx(disposicao(&a.disposicao).to_owned())),
+                ("disposicao", sx(disposicao(a.disposicao).to_owned())),
                 ("n", vx(&a.quantidade)),
                 ("defeito", sx(a.acao.clone())),
             ],
@@ -492,14 +499,15 @@ fn acao_texto(a: &crate::qualidade_no::AcaoAberta) -> String {
     format!("{tipo}: {o_que}")
 }
 
-/// The name of an NC disposition as UTSim Qualidade saves it.
-fn disposicao(d: &str) -> &'static str {
+/// The name of an NC disposition.
+fn disposicao(d: utsim_qualidade_core::nc::Disposicao) -> &'static str {
+    use utsim_qualidade_core::nc::Disposicao;
     match d {
-        "refugo" => tx("aba-qual-disp-refugo"),
-        "retrabalho" => tx("aba-qual-disp-retrabalho"),
-        "concessao" => tx("aba-qual-disp-concessao"),
-        "devolucao" => tx("aba-qual-disp-devolucao"),
-        _ => tx("aba-qual-disp-outra"),
+        Disposicao::Refugo => tx("aba-qual-disp-refugo"),
+        Disposicao::Retrabalho => tx("aba-qual-disp-retrabalho"),
+        Disposicao::Concessao => tx("aba-qual-disp-concessao"),
+        Disposicao::Devolucao => tx("aba-qual-disp-devolucao"),
+        Disposicao::Pendente => tx("aba-qual-disp-outra"),
     }
 }
 

@@ -10,6 +10,7 @@
 		{"conferir": {"texto": {"controle": "AbaQual_Unidade", "contem": "Torno 1"}}},
 		{"conferir": {"texto": {"controle": "AbaQual_Ncs", "contem": "2 não conformidades abertas, 1 com prazo vencido"}}},
 		{"conferir": {"texto": {"controle": "AbaQual_Nc_0", "contem": "diâmetro fora · 3 peças"}}},
+		{"conferir": {"texto": {"controle": "AbaQual_Nc_0", "contem": "3 peças · operador: Bruno · prazo"}}},
 		{"conferir": {"texto": {"controle": "AbaQual_Acoes", "contem": "6 ações em aberto, 2 atrasada(s)"}}},
 		{"conferir": {"texto": {"controle": "AbaQual_Acao_0", "contem": "NC: decidir o que fazer com 12 peças (rebarba)"}}},
 		{"conferir": {"texto": {"controle": "AbaQual_Acao_1", "contem": "Contenção: Separar o lote (Rebarba no torno)"}}},

@@ -84,6 +84,10 @@
   ],
   "ncs_abertas": 2,
   "no": "maquina",
+  "operadores": [
+    "Bruno",
+    ""
+  ],
   "postos": [
     "Torno 1"
   ]
