@@ -110,6 +110,13 @@ Cada regra liga um tag de uma conexão a uma **medida** de um objeto do modelo:
 | `State` (`Estado`) | código de estado | utilização e tempo quebrado por janela |
 | `Content` (`Conteudo`) | quantidade no objeto | conteúdo médio (WIP) por janela |
 | `Position` (`Posicao`) | posição `[x, y, z]`, `{"x":…, "y":…}` ou um eixo por tag (`axis: X`) | só o estado observado |
+| `Scrap` (`Refugo`) | contador de peças refugadas no objeto | só na gravação, para os apps da qualidade |
+| `Rework` (`Retrabalho`) | contador de peças mandadas para retrabalho | só na gravação, para os apps da qualidade |
+
+Refugo e retrabalho não mudam a sombra nem os alertas: ficam na gravação, onde o UTSim
+Qualidade e o UTSim Estatística leem a produção de cada objeto por dia (peças que saíram,
+refugadas e retrabalhadas). São contadores como entradas e saídas (`counter`, `rollover`),
+e duas regras não podem contar o mesmo refugo do mesmo objeto.
 
 Conversão: o valor usado é `bruto × scale × unidade + offset`. `unit` aceita `m`, `cm`,
 `mm` e `km` para posições (convertidas para metros) e `un` para contagens.

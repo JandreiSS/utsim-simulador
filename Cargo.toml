@@ -44,6 +44,8 @@ utsim-opt = { path = "crates/utsim-opt" }
 utsim-pert = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }
 utsim-posto = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }
 utsim-estudo = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }
+# The twin recording as the apps read it (tests of `utsim-twin`: the format must match).
+utsim-gemeo = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }
 utsim-pasta = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }
 utsim-troca = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }
 utsim-posto-ui = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.24.0" }

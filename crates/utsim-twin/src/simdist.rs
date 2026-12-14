@@ -72,12 +72,13 @@ pub struct SimDistribution {
     pub kpis: BTreeMap<String, KpiSample>,
 }
 
-/// `(object, measure)` pairs mapped in the configuration (positions left out).
+/// `(object, measure)` pairs mapped in the configuration that the shadow reads (positions,
+/// scrap and rework left out).
 pub fn mapped_measures(cfg: &TwinConfig) -> Vec<(String, Measure)> {
     let mut v: Vec<(String, Measure)> = cfg
         .tags
         .iter()
-        .filter(|r| r.measure != Measure::Position)
+        .filter(|r| r.measure.in_shadow())
         .map(|r| (r.object.clone(), r.measure))
         .collect();
     v.sort();
@@ -170,7 +171,7 @@ fn one_replication(
                         debounce: 0.0,
                     }
                 }
-                Measure::Position => continue,
+                Measure::Position | Measure::Scrap | Measure::Rework => continue,
             };
             acc.apply(&Event {
                 t,

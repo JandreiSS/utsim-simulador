@@ -33,3 +33,5 @@ mqtt = ["dep:rumqttc", "dep:prost"]
 
 [dev-dependencies]
 utsim-emu.workspace = true
+# The family reader of the recording: what the twin writes, the quality apps read.
+utsim-gemeo.workspace = true

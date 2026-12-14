@@ -185,6 +185,13 @@ pub enum Measure {
     /// Position of a mobile resource.
     #[serde(alias = "Posicao")]
     Position,
+    /// Count of items scrapped at the object (for quality; the shadow ignores it). The
+    /// same name as the family's `utsim-gemeo`, which reads the recording.
+    #[serde(alias = "Refugo")]
+    Scrap,
+    /// Count of items sent to rework at the object (for quality; the shadow ignores it).
+    #[serde(alias = "Retrabalho")]
+    Rework,
 }
 
 impl Measure {
@@ -195,7 +202,25 @@ impl Measure {
             Measure::State => "estado",
             Measure::Content => "conteúdo",
             Measure::Position => "posição",
+            Measure::Scrap => "refugo",
+            Measure::Rework => "retrabalho",
         }
+    }
+
+    /// A counter of items (inputs, outputs, scrap, rework).
+    pub fn is_count(self) -> bool {
+        matches!(
+            self,
+            Measure::Inputs | Measure::Outputs | Measure::Scrap | Measure::Rework
+        )
+    }
+
+    /// Read by the shadow (scrap, rework and positions are not).
+    pub fn in_shadow(self) -> bool {
+        matches!(
+            self,
+            Measure::Inputs | Measure::Outputs | Measure::State | Measure::Content
+        )
     }
 }
 
@@ -617,7 +642,7 @@ impl TwinConfig {
                     }
                 }
             }
-            if r.rollover.is_some() && !matches!(r.measure, Measure::Inputs | Measure::Outputs) {
+            if r.rollover.is_some() && !r.measure.is_count() {
                 errors.push(format!("{at}: rollover só vale para contadores"));
             }
             if r.debounce.is_some() && r.measure != Measure::State {
@@ -634,9 +659,7 @@ impl TwinConfig {
                     errors.push(format!("{at}: field é um ponteiro JSON e começa com '/'"));
                 }
             }
-            if matches!(r.measure, Measure::Inputs | Measure::Outputs)
-                && !totals.insert((r.object.as_str(), r.measure))
-            {
+            if r.measure.is_count() && !totals.insert((r.object.as_str(), r.measure)) {
                 errors.push(format!(
                     "{at}: duas regras contam {} de '{}' (contagem dupla)",
                     r.measure.label(),
