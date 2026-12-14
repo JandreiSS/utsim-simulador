@@ -207,6 +207,16 @@ impl UtsimDocument {
         dados::data_fields(self.editor.model(), self.base_dir().as_deref(), &self.fits)
     }
 
+    /// The entries of `data_list` of one object (`"run"`: the run's).
+    pub(crate) fn data_list_of(&self, object: &str) -> Vec<serde_json::Value> {
+        dados::data_fields_of(
+            self.editor.model(),
+            object,
+            self.base_dir().as_deref(),
+            &self.fits,
+        )
+    }
+
     fn base_dir(&self) -> Option<PathBuf> {
         self.editor
             .doc

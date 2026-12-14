@@ -336,6 +336,25 @@ pub fn data_fields(model: &Model, base: Option<&Path>, cache: &FitCache) -> Vec<
         .collect()
 }
 
+/// The entries of [`data_fields`] under `object` (`"run"`: the run's), worked out on a
+/// copy of the model with only that object: the whole list grows with the square of the
+/// objects (0.6 s with 500), and the properties panel asks for it after every edit.
+pub fn data_fields_of(
+    model: &Model,
+    object: &str,
+    base: Option<&Path>,
+    cache: &FitCache,
+) -> Vec<Value> {
+    let prefix = format!("{object}.");
+    let mut small = model.clone();
+    small.objects.retain(|o| o.name == object);
+    small.data.retain(|d| d.field.starts_with(&prefix));
+    data_fields(&small, base, cache)
+        .into_iter()
+        .filter(|f| f["field"].as_str().is_some_and(|k| k.starts_with(&prefix)))
+        .collect()
+}
+
 /// Column names of a data file (header names, or positions from 1 without a header).
 pub fn columns_of_text(text: &str) -> Vec<String> {
     let Some(line) = text.lines().map(str::trim).find(|l| !l.is_empty()) else {
@@ -471,6 +490,28 @@ mod tests {
             list.iter()
                 .any(|f| f["source"] == "dados" && f["stale"] == false)
         );
+    }
+
+    #[test]
+    fn data_fields_of_one_object_are_the_whole_list_filtered() {
+        for (file, base) in [
+            ("tutorial_06_atendimento.ron", None),
+            ("dados_reais.ron", Some(example(""))),
+        ] {
+            let m = Model::load(example(file)).unwrap();
+            let cache = FitCache::default();
+            let all = data_fields(&m, base.as_deref(), &cache);
+            let names = m.objects.iter().map(|o| o.name.as_str());
+            for name in names.chain(["run"]) {
+                let prefix = format!("{name}.");
+                let want: Vec<&Value> = all
+                    .iter()
+                    .filter(|f| f["field"].as_str().unwrap().starts_with(&prefix))
+                    .collect();
+                let got = data_fields_of(&m, name, base.as_deref(), &cache);
+                assert_eq!(got.iter().collect::<Vec<_>>(), want, "{file}: {name}");
+            }
+        }
     }
 
     #[test]

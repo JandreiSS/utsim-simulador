@@ -176,3 +176,38 @@ Os itens já compartilham os recursos: o cubo simples usa uma só malha e um mat
 - O tempo medido é de quadro inteiro (CPU e GPU juntos). Não há medição separada da GPU.
 - O LOD de bloco troca o modelo por uma caixa sólida, que de longe parece mais cheia que um porta-paletes (vazado). É a troca desejada, mas muda o aspecto no limiar (45 m).
 - Os rótulos do modo Editar usam o mesmo limite de 150, também só em modelos pesados.
+
+## UTSim 3D com modelos grandes
+
+O UTSim 3D (Godot, ponte `utsim-godot`) medido em modelos sintéticos de linha (`utsim gerar-modelo --objetos N --tipo linha --itens 5000`). O roteiro `godot/roteiros/d1_desempenho.json` abre cada modelo, fica 2 s parado editando, muda uma propriedade, desfaz, simula, toca 3 s a 20x e volta a editar, e escreve no log o tempo de cada passo (`cronometro` no passo) e as partes de cada reconstrução da cena de edição (`[tempos] after_edit`, ligado pelo passo `medir` com `tempos`). Fora da suíte dos roteiros: só mede.
+
+```
+scripts/desempenho_3d.sh            # sem janela: só o custo da CPU
+JANELA=1 scripts/desempenho_3d.sh   # janela de 1600 x 900 fora da tela: com o desenho
+```
+
+O script compila a ponte otimizada (`--release`), como no pacote. Máquina: a mesma do visualizador 3D acima.
+
+### Metas
+
+| Meta | 100 objetos | 500 objetos |
+|---|---|---|
+| abrir um modelo de 500 objetos em menos de 5 s | 0,18 s | 0,35 s |
+| tocar a pelo menos 30 quadros/s | 145 quadros/s (pior quadro 8 ms) | 110 quadros/s (pior quadro 15 ms) |
+
+Com janela. Editar uma propriedade e desfazer levam 0,08 s (100 objetos) e 0,33 a 0,37 s (500); simular, com as 5000 peças, 0,8 s e 5,0 s.
+
+### Os dois gargalos corrigidos
+
+Antes das correções, sem janela e com a ponte otimizada, abrir levava 3,0 s (100 objetos, ponte de depuração) e 5,0 s (500, depuração) ou 0,83 s (500, otimizada), e cada edição de um modelo de 500 objetos travava a tela por 0,8 s (2,6 s na depuração). Cronometrando as partes:
+
+- **A biblioteca do editor** era refeita a cada mudança do documento, e para cada preset das linhas especializadas o programa lia de novo todas as linhas embutidas (`linha::entries`): cerca de 0,95 s por vez na depuração, várias vezes ao abrir. As linhas vêm embutidas no programa e não mudam: a lista agora é feita uma vez só.
+- **O painel de propriedades** pedia, a cada mudança, a lista de campos de dados do modelo inteiro (duas vezes) e filtrava os do objeto. Essa lista cresce com o quadrado dos objetos (cada campo é localizado de novo no modelo todo): 23 ms com 100 objetos e 0,6 s com 500. Agora ela é feita sobre uma cópia do modelo só com o objeto selecionado (`dados::data_fields_of`), com o mesmo resultado (teste `data_fields_of_one_object_are_the_whole_list_filtered`).
+
+Depois disso, abrir 500 objetos caiu para 0,24 s e editar para 0,2 s (sem janela). O que mais pesa numa edição agora é montar a cena de edição de novo (`cena (montar)`, cerca de 0,1 s com 500 objetos), que refaz todos os blocos a cada mudança. Fica como o próximo ponto, se modelos maiores pedirem.
+
+### Limites
+
+- Sem janela, o Godot limita o laço a cerca de 145 quadros/s: ali o número de quadros só mostra que nada passou do limite; os tempos de `ponte` e `cena` da medida são o custo de CPU por quadro.
+- Os modelos são uma linha reta de fila e máquina. Modelos com muitas esteiras desenhadas por nós, corredores ou itens realistas não foram medidos.
+

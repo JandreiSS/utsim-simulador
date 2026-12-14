@@ -1,0 +1,22 @@
+{
+	"nota_geral": "Desempenho do UTSim 3D com modelos grandes (scripts/desempenho_3d.sh gera os modelos em {saida}). Fora da suíte normal: só mede e escreve os tempos no log.",
+	"passos": [
+		{"medir": {"tempos": true}},
+		{"nota": "100 objetos: abrir, editar uma propriedade, desfazer, simular e tocar."},
+		{"abrir": "{saida}/linha_100.ron", "cronometro": "abrir 100"},
+		{"medir": {"nome": "editar parado 100", "segundos": 2, "tocar": false}},
+		{"propriedade": {"objeto": "maq1", "caminho": "visual.yaw", "valor": 90.0}, "cronometro": "editar 100"},
+		{"tecla": "ctrl+z", "cronometro": "desfazer 100"},
+		{"modo": "simular", "cronometro": "simular 100"},
+		{"medir": {"nome": "tocar 100", "segundos": 3, "velocidade": 20}},
+		{"modo": "editar", "cronometro": "voltar a editar 100"},
+		{"nota": "500 objetos."},
+		{"abrir": "{saida}/linha_500.ron", "cronometro": "abrir 500"},
+		{"medir": {"nome": "editar parado 500", "segundos": 2, "tocar": false}},
+		{"propriedade": {"objeto": "maq1", "caminho": "visual.yaw", "valor": 90.0}, "cronometro": "editar 500"},
+		{"tecla": "ctrl+z", "cronometro": "desfazer 500"},
+		{"modo": "simular", "cronometro": "simular 500"},
+		{"medir": {"nome": "tocar 500", "segundos": 3, "velocidade": 20}},
+		{"modo": "editar", "cronometro": "voltar a editar 500"}
+	]
+}

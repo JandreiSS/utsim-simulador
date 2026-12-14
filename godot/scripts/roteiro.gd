@@ -51,6 +51,11 @@
 ##      not close in the roteiro, the check `fechou` says whether it would have
 ##    - `{"conferir": {...}}`: assertions on the document and the interface (see `_check`).
 ##    - `{"nota": "texto"}`: written to the log.
+##    - `"cronometro": "nome"` in any step: logs how long the step took (`tempo nome: N ms`),
+##      waits included, as the user feels it.
+##    - `{"medir": {"nome": "editar", "segundos": 3, "tocar": false, "velocidade": 10}}`:
+##      the frame times for that many seconds (`tocar`: playing, the default, or still);
+##      with `"tempos": true` the main scene also logs the parts of each rebuild.
 ##    - `{"esperar_valores": true}`: waits for the comparison of the "Valores reais…" window
 ##    - `{"esperar_indicadores": true}`: waits for the simulated numbers of the node tabs
 ##    - `{"esperar_trabalho": 120}` (G3): waits until the run on the bridge's thread ends
@@ -173,7 +178,10 @@ func _run(script_path: String) -> void:
 			if typeof(step) != TYPE_DICTIONARY:
 				_fail("passo %d inválido" % k)
 				continue
+			var t0 := Time.get_ticks_usec()
 			await _step(step, k)
+			if step.has("cronometro"):
+				_say("tempo %s: %.0f ms" % [step["cronometro"], (Time.get_ticks_usec() - t0) / 1000.0])
 			if _failed and data.get("parar_na_falha", true):
 				_say("parou no passo %d" % k)
 				break
@@ -237,11 +245,14 @@ func _capture(name: String) -> void:
 		_say("captura %s" % file)
 
 
-## Plays for `segundos` of real time at `velocidade` and logs the frame times.
+## Plays for `segundos` of real time at `velocidade` and logs the frame times (`tocar`
+## false: the frames as they are, without playing).
 func _measure(main: Node, spec: Dictionary, label: String) -> void:
-	main.seek(float(spec.get("t", 0.0)), true)
-	main.speed = float(spec.get("velocidade", 1.0))
-	main.set_playing(true)
+	var tocar := bool(spec.get("tocar", true))
+	if tocar:
+		main.seek(float(spec.get("t", 0.0)), true)
+		main.speed = float(spec.get("velocidade", 1.0))
+		main.set_playing(true)
 	var start := Time.get_ticks_usec()
 	var frames := 0
 	var bridge := 0
@@ -257,7 +268,8 @@ func _measure(main: Node, spec: Dictionary, label: String) -> void:
 		frames += 1
 		bridge += main.cena.last_bridge_us
 		apply += main.cena.last_apply_us
-	main.set_playing(false)
+	if tocar:
+		main.set_playing(false)
 	var total := (Time.get_ticks_usec() - start) / 1e6
 	var n := maxi(frames, 1)
 	_say("medida %s: %d quadros em %.2f s (%.0f qps), quadro pior %.2f ms, ponte %.3f ms, cena %.3f ms, itens %d, blocos %d" % [
@@ -416,6 +428,12 @@ func _step(s: Dictionary, k: int) -> void:
 		await _frames(2)
 		_button(c, MOUSE_BUTTON_LEFT, false, false)
 		await _frames(4)
+	elif s.has("medir"):
+		var m: Dictionary = s["medir"]
+		if m.has("tempos"):
+			_main.medir_tempos = bool(m["tempos"])
+		if float(m.get("segundos", 0.0)) > 0.0:
+			await _measure(_main, m, String(m.get("nome", "passo %d" % k)))
 	elif s.has("esperar"):
 		await _frames(int(s["esperar"]))
 	elif s.has("esperar_s"):

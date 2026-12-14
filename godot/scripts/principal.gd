@@ -64,6 +64,8 @@ var speed: float:
 		if ui != null:
 			ui.set_clock_speed(v)
 var model_path := ""
+## Logs the parts of each rebuild (`after_edit`); the scripts turn it on (`medir`).
+var medir_tempos := false
 ## The status already said that another app saved the model over local changes.
 var _disk_warned := false
 ## `editar` or `simular`.
@@ -1044,26 +1046,45 @@ func after_edit(force := false) -> void:
 		_show_properties()
 		return
 	_revision = rev
+	# Lambdas capture locals by value: the clock lives in an array.
+	var clock := [Time.get_ticks_usec()]
+	var parts := PackedStringArray()
+	var lap := func(name: String) -> void:
+		if medir_tempos:
+			var now := Time.get_ticks_usec()
+			parts.append("%s %.1f" % [name, (now - int(clock[0])) / 1000.0])
+			clock[0] = now
 	var objects: Array = doc.objects()
+	lap.call("objetos")
 	editor.sync(objects, doc.connections())
+	lap.call("editor")
 	editor.rede.sync(doc.network())
 	editor.corredores.sync()
 	editor.trajetos.sync()
+	lap.call("rede/corredores/trajetos")
 	if mode == "editar":
-		_build_edit_scene()
+		_build_edit_scene(lap)
 	_sync_edit()
+	lap.call("sincronizar")
 	_show_properties()
+	lap.call("propriedades")
 	_update_title()
+	if medir_tempos:
+		print("[tempos] after_edit (ms): ", ", ".join(parts))
 
 
-func _build_edit_scene() -> void:
+func _build_edit_scene(lap: Callable = Callable()) -> void:
 	var pb: Object = doc.edit_scene(CenaUtsim.skeletal_available())
+	if lap.is_valid():
+		lap.call("cena (ponte)")
 	cena.show_connections = false
 	if pb == null:
 		set_status(T("godot-gd-principal-nao_foi_possivel_desenhar_o", [doc.last_error()]))
 		return
 	playback = null
 	cena.build(pb, true)
+	if lap.is_valid():
+		lap.call("cena (montar)")
 	cena.apply(0.0, 0.0, true)
 	cena.set_labels_visible(true)
 	_draw_edit_grid()

@@ -1740,8 +1740,8 @@ impl UtsimUi {
         }
         let props = d.editor.properties(&self.object);
         let prefix = format!("{}.", props.name);
-        let data_paths = d
-            .data_list()
+        let fields = d.data_list_of(&props.name);
+        let data_paths = fields
             .iter()
             .filter_map(|f| {
                 f["field"]
@@ -1750,8 +1750,7 @@ impl UtsimUi {
                     .map(str::to_owned)
             })
             .collect();
-        let data = d
-            .data_list()
+        let data = fields
             .into_iter()
             .filter(|e| e["source"] == "dados")
             .filter_map(|e| {

@@ -6,6 +6,8 @@
 //! A preset's entry id is `"<line>/<preset>"` (`"lean_office/posto"`), the value the
 //! preset writes in the objects' `preset` field; the core library ids never have a `/`.
 
+use std::sync::OnceLock;
+
 use utsim_edit::{Command, Document};
 use utsim_linhas::{Pack, Placement, builtin, find};
 use utsim_model::Model;
@@ -32,8 +34,15 @@ fn split(id: &str) -> Option<(Pack, String)> {
     Some((pack, preset.to_string()))
 }
 
-/// Every preset of every built-in line, in the order of each line's library.
+/// Every preset of every built-in line, in the order of each line's library. Worked out
+/// once: the lines are built into the program, and parsing them for every preset took
+/// about a second on each rebuild of the editor's library (every edit of a model).
 pub fn entries() -> Vec<LineEntry> {
+    static ENTRIES: OnceLock<Vec<LineEntry>> = OnceLock::new();
+    ENTRIES.get_or_init(compute_entries).clone()
+}
+
+fn compute_entries() -> Vec<LineEntry> {
     let mut out = Vec::new();
     for pack in builtin() {
         let category = pack.library.title();
@@ -55,7 +64,10 @@ pub fn entries() -> Vec<LineEntry> {
 
 /// The library categories of the lines (their titles), after the core ones.
 pub fn categories() -> Vec<String> {
-    builtin().iter().map(|p| p.library.title()).collect()
+    static CATEGORIES: OnceLock<Vec<String>> = OnceLock::new();
+    CATEGORIES
+        .get_or_init(|| builtin().iter().map(|p| p.library.title()).collect())
+        .clone()
 }
 
 /// For a preset entry id: the name of its main object and the command that places the
