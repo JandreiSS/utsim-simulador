@@ -14,11 +14,16 @@
 class_name CamadaSeguranca
 extends Node3D
 
-const NOMES_EPI := {
-	"capacete": "capacete", "oculos": "óculos", "protetor_auricular": "protetor auricular",
-	"luvas": "luvas", "botina": "botina", "colete": "colete", "mascara": "máscara",
-	"avental": "avental",
+## The key of the name of each PPE; any other is shown as written.
+const EPI := {
+	"capacete": "godot-gd-seguranca-epi-capacete", "oculos": "godot-gd-seguranca-epi-oculos",
+	"protetor_auricular": "godot-gd-seguranca-epi-protetor_auricular",
+	"luvas": "godot-gd-seguranca-epi-luvas", "botina": "godot-gd-seguranca-epi-botina",
+	"colete": "godot-gd-seguranca-epi-colete", "mascara": "godot-gd-seguranca-epi-mascara",
+	"avental": "godot-gd-seguranca-epi-avental",
 }
+## Translation of the texts: `tr_(key, [args])` (principal.gd's T).
+var tr_: Callable
 const VERMELHO := Color(0.95, 0.12, 0.10)
 const ZONA_ALTURA := 0.02
 const MAX_MARCADORES := 300
@@ -40,7 +45,7 @@ var _modelos := {}
 
 ## Cria a camada de `model` (UtsimModel) na replicação 0 e a pendura em `cena`. Nulo se a
 ## ponte não calculou (modelo de replay, extensão sem a classe).
-static func criar(cena_: CenaUtsim, model: Object, replicacao := 0) -> CamadaSeguranca:
+static func criar(cena_: CenaUtsim, model: Object, tradutor: Callable, replicacao := 0) -> CamadaSeguranca:
 	if not ClassDB.class_exists(&"UtsimSeguranca"):
 		return null
 	var s: Object = ClassDB.instantiate(&"UtsimSeguranca")
@@ -48,6 +53,7 @@ static func criar(cena_: CenaUtsim, model: Object, replicacao := 0) -> CamadaSeg
 		push_warning("camada de segurança: %s" % s.last_error())
 		return null
 	var c := CamadaSeguranca.new()
+	c.tr_ = tradutor
 	c.name = "CamadaSeguranca"
 	c.seg = s
 	c.cena = cena_
@@ -153,8 +159,8 @@ func _vestir(t: float) -> void:
 		if fora:
 			var faltas := []
 			for e in s["missing"]:
-				faltas.append(NOMES_EPI.get(e, e))
-			texto = "sem EPI em %s: %s" % [s["zone"], ", ".join(faltas)]
+				faltas.append(_T(EPI[e]) if EPI.has(e) else e)
+			texto = _T("godot-gd-seguranca-sem_epi", [s["zone"], ", ".join(faltas)])
 		if fora != p["fora_de_regra"] or texto != p["texto"]:
 			p["fora_de_regra"] = fora
 			p["texto"] = texto
@@ -322,7 +328,7 @@ func _zona(z: Dictionary) -> Node3D:
 	raiz.add_child(contorno)
 	var nome := Label3D.new()
 	var nivel := int(z["level"])
-	nome.text = "%s (%s%s)" % [z["name"], z["kind"], ", nível %d" % nivel if nivel > 0 else ""]
+	nome.text = _T("godot-gd-seguranca-zona_nivel", [z["name"], z["kind"], nivel]) if nivel > 0 else _T("godot-gd-seguranca-zona", [z["name"], z["kind"]])
 	nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	nome.fixed_size = true
 	nome.no_depth_test = true
@@ -492,3 +498,7 @@ static func _cor_calor(v: float) -> Color:
 		return Color(0, 0, 0, 0)
 	var x := clampf(v, 0.0, 1.0)
 	return Color(1.0, 1.0 - x, 0.0, 0.25 + 0.5 * x)
+
+
+func _T(chave: String, args: Array = []) -> String:
+	return tr_.call(chave, args) if tr_.is_valid() else chave

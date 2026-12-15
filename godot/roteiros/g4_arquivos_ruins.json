@@ -22,7 +22,7 @@
 		{"nota": "Reprodução (.json) cortada, e um .json que não é reprodução."},
 		{"escrever": {"arquivo": "{saida}/ruins/reproducao.json", "texto": "{\"format\": 1, \"model\": \"x\", \"blocks\": [{\"name\": \"a\""}},
 		{"abrir": "{saida}/ruins/reproducao.json", "falha": true},
-		{"conferir": {"status_contem": "Não abriu reproducao.json: replay inválido"}},
+		{"conferir": {"status_contem": "Não abriu reproducao.json: Reprodução inválida"}},
 		{"conferir": {"status_contem": "grave-a de novo (utsim run --replay)"}},
 		{"escrever": {"arquivo": "{saida}/ruins/lixo.json", "texto": "isto não é json"}},
 		{"abrir": "{saida}/ruins/lixo.json", "falha": true},

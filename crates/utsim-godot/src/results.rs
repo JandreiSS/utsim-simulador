@@ -275,7 +275,10 @@ impl RunOutput {
     /// stay times that are not zero). `more` is the largest number still to run.
     pub fn precision(&self, target: &str, metrics: &[String]) -> Result<Value, String> {
         let t = analysis::parse_target(target).ok_or_else(|| {
-            format!("precisão \"{target}\" inválida: use, por exemplo, 2% ou 0.5")
+            crate::texto::fx(
+                "godot-results-precisao_invalida",
+                &[("alvo", crate::texto::sx(target.to_string()))],
+            )
         })?;
         let metrics = if metrics.is_empty() {
             analysis::default_precision_metrics(&self.reports)
@@ -418,10 +421,10 @@ pub fn parse_scenarios(text: &str) -> Result<Vec<Scenario>, String> {
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             let name = name.trim();
             if name.is_empty() {
-                return Err(format!("linha {}: cenário sem nome", k + 1));
+                return Err(linha_erro(k, "godot-results-cenario_sem_nome", ""));
             }
             if out.iter().any(|s| s.name == name) {
-                return Err(format!("linha {}: cenário \"{name}\" repetido", k + 1));
+                return Err(linha_erro(k, "godot-results-cenario_repetido", name));
             }
             out.push(Scenario {
                 name: name.to_string(),
@@ -430,25 +433,19 @@ pub fn parse_scenarios(text: &str) -> Result<Vec<Scenario>, String> {
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {
-            return Err(format!(
-                "linha {}: use \"[nome]\" para começar um cenário e \"chave = valor\" para mudar um campo",
-                k + 1
-            ));
+            return Err(linha_erro(k, "godot-results-cenario_linha", ""));
         };
         let (key, value) = (key.trim(), value.trim());
         if key.is_empty() || value.is_empty() {
-            return Err(format!("linha {}: chave ou valor vazio", k + 1));
+            return Err(linha_erro(k, "godot-results-cenario_vazio", ""));
         }
         let Some(current) = out.last_mut() else {
-            return Err(format!(
-                "linha {}: \"{key}\" antes do primeiro [cenário]",
-                k + 1
-            ));
+            return Err(linha_erro(k, "godot-results-cenario_antes", key));
         };
         current.set.insert(key.to_string(), value.to_string());
     }
     if out.is_empty() {
-        return Err("nenhum cenário: escreva [nome] e as mudanças embaixo".into());
+        return Err(tx("godot-results-nenhum_cenario").into());
     }
     if !out[0].set.is_empty() && out.iter().all(|s| s.name != "base") {
         out.insert(
@@ -509,11 +506,23 @@ fn number(text: &str) -> Option<f64> {
     text.replace(',', ".").parse().ok()
 }
 
+/// An error on line `k` (from 0) of a text the user wrote, with `nome` (a scenario or a
+/// key) when the message says it.
+fn linha_erro(k: usize, chave: &str, nome: &str) -> String {
+    crate::texto::fx(
+        chave,
+        &[
+            ("linha", crate::texto::vx(&(k + 1))),
+            ("nome", crate::texto::sx(nome.to_string())),
+        ],
+    )
+}
+
 impl OptForm {
     pub fn build(&self) -> Result<OptProblem, String> {
         let metric = self.metric.trim();
         if metric.is_empty() {
-            return Err("escolha a métrica do objetivo".into());
+            return Err(tx("godot-results-escolha_metrica").into());
         }
         let mut variables = Vec::new();
         for (k, line) in self.variables.lines().enumerate() {
@@ -521,12 +530,7 @@ impl OptForm {
             if parts.is_empty() || parts[0].starts_with('#') {
                 continue;
             }
-            let bad = || {
-                format!(
-                    "variável na linha {}: use \"chave mínimo máximo [passo]\"",
-                    k + 1
-                )
-            };
+            let bad = || linha_erro(k, "godot-results-variavel_linha", "");
             if !(3..=4).contains(&parts.len()) {
                 return Err(bad());
             }
@@ -556,7 +560,7 @@ impl OptForm {
             });
         }
         if variables.is_empty() {
-            return Err("escreva ao menos uma variável: chave mínimo máximo [passo]".into());
+            return Err(tx("godot-results-nenhuma_variavel").into());
         }
         let algorithm = match self.method.as_str() {
             "recozimento" => Algorithm::Annealing { iterations: 60 },

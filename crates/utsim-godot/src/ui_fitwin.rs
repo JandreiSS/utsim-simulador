@@ -769,7 +769,7 @@ fn comparison_table(
                     .min_row_height(ROW)
                     .spacing([14.0, 4.0])
                     .show(ui, |ui| {
-                        ui.label(small("família"));
+                        ui.label(small(tx("godot-ui-fitwin-familia")));
                         ui.end_row();
                         for (pos, &i) in order.iter().enumerate() {
                             let c = &cands[i];
@@ -817,7 +817,7 @@ fn comparison_table(
                             .spacing([14.0, 4.0])
                             .show(ui, |ui| {
                                 // Header: the measures sort the table; each one has its ⓘ.
-                                ui.label(small("parâmetros"));
+                                ui.label(small(tx("godot-ui-fitwin-parametros")));
                                 for m in Measure::ALL {
                                     ui.horizontal(|ui| {
                                         ui.spacing_mut().item_spacing.x = 4.0;
@@ -837,11 +837,11 @@ fn comparison_table(
                                                     ("label", vx(&m.label())),
                                                     (
                                                         "melhor",
-                                                        vx(&if m.lower_is_better() {
-                                                            "menor é melhor"
+                                                        vx(&tx(if m.lower_is_better() {
+                                                            "godot-ui-fitwin-menor_melhor"
                                                         } else {
-                                                            "maior é melhor"
-                                                        }),
+                                                            "godot-ui-fitwin-maior_melhor"
+                                                        })),
                                                     ),
                                                 ],
                                             ));

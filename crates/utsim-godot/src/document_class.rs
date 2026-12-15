@@ -252,7 +252,7 @@ impl UtsimDocument {
     fn unchanged_on_disk(&self, file: &std::path::Path) -> Result<(), String> {
         match crate::disco::decidir(self.marca, crate::disco::marca(file), true) {
             crate::disco::Disco::Igual => Ok(()),
-            _ => Err(crate::disco::RECUSA.into()),
+            _ => Err(crate::disco::recusa()),
         }
     }
 
@@ -363,7 +363,7 @@ impl UtsimDocument {
     fn reload(&mut self) -> VarDictionary {
         match self.editor.doc.path().map(|p| p.to_path_buf()) {
             Some(f) => self.open(GString::from(f.to_string_lossy().as_ref())),
-            None => self.file_result(Err("O modelo ainda não tem arquivo.".into())),
+            None => self.file_result(Err(crate::texto::tx("godot-doc-sem_arquivo").into())),
         }
     }
 
@@ -386,7 +386,7 @@ impl UtsimDocument {
             return GString::from(self.open_study_in_stats(&node.to_string()).as_str());
         }
         let Some(file) = self.editor.doc.path().map(|p| p.to_path_buf()) else {
-            return GString::from("Salve o modelo antes de abrir no outro app.");
+            return GString::from(crate::texto::tx("godot-doc-salve_antes_outro_app"));
         };
         let file = std::fs::canonicalize(&file)
             .map(|p| {
@@ -417,7 +417,10 @@ impl UtsimDocument {
     /// The model is not handed over: the other app only reads the data.
     fn open_study_in_stats(&self, node: &str) -> String {
         let Some(text) = crate::ui_fadiga::csv(self.editor.model(), node) else {
-            return format!("{node} não tem estudo de tempos.");
+            return crate::texto::fx(
+                "godot-doc-sem_estudo",
+                &[("no", crate::texto::sx(node.to_string()))],
+            );
         };
         let model = self
             .editor
@@ -428,7 +431,13 @@ impl UtsimDocument {
         let dir = std::env::temp_dir().join("utsim").join("estudos");
         let file = dir.join(crate::ui_fadiga::csv_name(&model, node));
         if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, text)) {
-            return format!("Não consegui gravar {}: {e}", file.display());
+            return crate::texto::fx(
+                "godot-doc-nao_gravou",
+                &[
+                    ("arquivo", crate::texto::sx(file.display().to_string())),
+                    ("erro", crate::texto::sx(e.to_string())),
+                ],
+            );
         }
         match crate::outro_app::abrir_arquivo(crate::outro_app::App::Estatistica, &file) {
             Ok(()) => String::new(),
@@ -1465,7 +1474,14 @@ impl UtsimDocument {
     fn data_to_dist(&mut self, field: GString) -> bool {
         let field = field.to_string();
         let r = utsim_model::dados::get_dist(self.editor.model(), &field)
-            .and_then(|d| d.ok_or_else(|| format!("'{field}' não tem distribuição")))
+            .and_then(|d| {
+                d.ok_or_else(|| {
+                    crate::texto::fx(
+                        "godot-doc-sem_distribuicao",
+                        &[("campo", crate::texto::sx(field.clone()))],
+                    )
+                })
+            })
             .and_then(|dist| {
                 self.editor.apply(utsim_edit::Command::SetFieldSource {
                     field: field.clone(),
@@ -1481,7 +1497,7 @@ impl UtsimDocument {
     #[func]
     fn data_report(&mut self, dir: GString) -> Option<Gd<UtsimJob>> {
         if self.editor.model().data.is_empty() {
-            self.last_error = "nenhum campo do modelo usa dados reais".into();
+            self.last_error = crate::texto::tx("godot-doc-sem_dados_reais").into();
             return None;
         }
         Some(job_object(Task::DataReport {
@@ -1520,7 +1536,7 @@ impl UtsimDocument {
         match edit_playback(self.editor.model(), dir.as_deref(), skeletal_people) {
             Some(core) => Some(playback_object(core)),
             None => {
-                self.last_error = "não foi possível desenhar o modelo".into();
+                self.last_error = crate::texto::tx("godot-doc-nao_desenhou").into();
                 None
             }
         }

@@ -6,6 +6,17 @@ seção, com a data da tag.
 
 ## [Não lançado]
 
+## [0.2.0-dev.82] - 2026-12-15
+
+### Novo
+- Um teste compara cada arquivo de textos (`idiomas/<língua>/godot.ftl` e `editor.ftl`) com o de português. Ele falha quando uma chave existe numa língua e falta noutra, quando sobra uma chave ou quando os argumentos diferem. Usa a conferência da família (`utsim_idiomas::conferencia`).
+
+### Corrigido
+- UTSim 3D nas outras línguas: uma passada nas telas mais usadas (Propriedades, Resultados, Chegadas, gêmeo) em inglês, espanhol, francês e italiano. Cerca de 130 textos que saíam só em português passam a seguir a língua da interface, nas 5 línguas. **Propriedades**: o título da seção Qualidade, Segurança e Manutenção; as unidades dos campos ("itens", "anos", "graus", "m/u.t."); os eixos da ponte rolante; o resumo do trajeto desenhado; os rótulos do separador; e as mensagens de campo recusado. **Resultados**: o botão Cancelar da simulação, o selo "gargalo" na tabela, o eixo dos histogramas, o exemplo dos cenários, as mensagens dos cenários e da otimização, a janela de ajuste de distribuições e o PERT/CPM. **Chegadas**: o cabeçalho da tabela, a unidade do ciclo e o exemplo de rótulo. **Na vista 3D**: "recebidos" na Saída, "criados" na Fonte, o tipo de chegada da Fonte (tabela, sequência, horário, lote), o tipo e o nível das zonas de risco e os EPI que faltam. **Gêmeo**: as mensagens do endereço do espelho. **Janelas de arquivo**: títulos e filtros. Também a dica da câmera e do modo andar, e o aviso de modelo em edição por outro app.
+- As mensagens de erro dessas telas dizem o que fazer, além do que deu errado. Por exemplo: falta a porta do painel do gêmeo (com um exemplo de endereço); o espelho está num formato que este UTSim não lê (atualize pelo launcher); uma linha dos cenários está mal escrita (o formato certo); não deu para gravar um arquivo (veja a pasta); o modelo não tem rede de caminhos (desenhe uma).
+- Em francês, "Afficher les obstacles et les dégagements" quebrava em duas linhas no pé do painel esquerdo e a segunda ficava escondida: o painel passa a reservar a altura que o texto ocupa.
+- A ajuda de idioma nas Configurações não diz mais que só algumas telas mudam de idioma.
+
 ## [0.2.0-dev.81] - 2026-12-15
 
 ### Novo

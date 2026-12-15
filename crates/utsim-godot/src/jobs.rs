@@ -365,7 +365,7 @@ fn execute(task: Task, p: &Progress) -> Result<Outcome, String> {
             let replay = match (replay, &model) {
                 (Some(r), _) => *r,
                 (None, Some(m)) => m.replay(replication).map_err(text)?,
-                (None, None) => return Err("nada para reproduzir".into()),
+                (None, None) => return Err(tx("godot-jobs-nada_reproduzir").into()),
             };
             let pb = Playback::staged(replay, model.as_deref(), dir.as_deref(), skeletal);
             Ok(Outcome::Playback(Box::new(pb)))

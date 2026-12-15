@@ -387,7 +387,10 @@ impl UtsimResults {
             other => match WarmupSeries::parse(other) {
                 Some(x) => x,
                 None => {
-                    self.last_error = format!("série \"{other}\" inválida: use objeto.medida");
+                    self.last_error = crate::texto::fx(
+                        "godot-jobs-serie_invalida",
+                        &[("serie", crate::texto::sx(other.to_string()))],
+                    );
                     return None;
                 }
             },

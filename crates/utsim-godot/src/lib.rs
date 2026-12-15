@@ -509,10 +509,25 @@ impl UtsimModel {
     fn load_replay(&mut self, path: PathBuf) -> VarDictionary {
         let mut d = VarDictionary::new();
         let read = std::fs::read_to_string(&path)
-            .map_err(|e| format!("não foi possível ler {}: {e}", path.display()))
+            .map_err(|e| {
+                texto::fx(
+                    "godot-replay-nao_leu",
+                    &[
+                        ("arquivo", texto::sx(path.display().to_string())),
+                        ("erro", texto::sx(e.to_string())),
+                    ],
+                )
+            })
             .and_then(|text| {
-                serde_json::from_str::<Replay>(&text)
-                    .map_err(|e| format!("replay inválido em {}: {e}", path.display()))
+                serde_json::from_str::<Replay>(&text).map_err(|e| {
+                    texto::fx(
+                        "godot-replay-invalido",
+                        &[
+                            ("arquivo", texto::sx(path.display().to_string())),
+                            ("erro", texto::sx(e.to_string())),
+                        ],
+                    )
+                })
             })
             .map_err(|e| crate::arquivo_ruim::reproducao(&e));
         match read {

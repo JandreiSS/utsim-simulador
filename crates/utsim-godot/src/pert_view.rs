@@ -45,7 +45,7 @@ impl PertRequest {
                     from: from.clone(),
                     to: to.clone(),
                 },
-                _ => return Err("selecione dois objetos: o início e o fim do trecho".into()),
+                _ => return Err(crate::texto::tx("godot-pert-selecione_dois").into()),
             }
         } else if names.is_empty() {
             return Err("selecione os objetos da parte do processo".into());

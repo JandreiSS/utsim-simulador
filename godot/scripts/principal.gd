@@ -266,31 +266,24 @@ func _build_ui() -> void:
 	_open_dialog.name = "Dialogo_Abrir"
 	_open_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_open_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_open_dialog.filters = PackedStringArray(["*.ron ; Modelos do UTSim", "*.json ; Replays gravados"])
-	_open_dialog.title = "Abrir modelo"
 	_open_dialog.file_selected.connect(func(p): open_model(p))
 	_ui.add_child(_open_dialog)
 	_save_dialog = FileDialog.new()
 	_save_dialog.name = "Dialogo_Salvar"
 	_save_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
-	_save_dialog.filters = PackedStringArray(["*.ron ; Modelos do UTSim"])
-	_save_dialog.title = "Salvar modelo como"
 	_save_dialog.file_selected.connect(func(p): save_as(p))
 	_ui.add_child(_save_dialog)
 	_data_dialog = FileDialog.new()
 	_data_dialog.name = "Dialogo_Dados"
 	_data_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_data_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_data_dialog.filters = PackedStringArray(["*.csv, *.txt, *.tsv ; Dados (CSV ou texto)"])
-	_data_dialog.title = "Arquivo com os dados reais"
 	_data_dialog.file_selected.connect(func(p): _on_data_file(p))
 	_ui.add_child(_data_dialog)
 	_report_dialog = FileDialog.new()
 	_report_dialog.name = "Dialogo_Relatorio"
 	_report_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_report_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
-	_report_dialog.title = "Pasta para o relatório dos dados"
 	_report_dialog.dir_selected.connect(func(p):
 		if _report_target == "janela":
 			write_fit_report(p)
@@ -301,17 +294,17 @@ func _build_ui() -> void:
 	_replay_dialog.name = "Dialogo_Replay"
 	_replay_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_replay_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
-	_replay_dialog.filters = PackedStringArray(["*.json ; Replays do UTSim"])
-	_replay_dialog.title = "Gravar replay"
 	_replay_dialog.file_selected.connect(func(p): save_replay(p))
 	_ui.add_child(_replay_dialog)
 	_espelho_dialog = FileDialog.new()
 	_espelho_dialog.name = "Dialogo_Espelho"
 	_espelho_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_espelho_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_espelho_dialog.filters = PackedStringArray(["*.json ; Espelho do gêmeo"])
 	_espelho_dialog.file_selected.connect(func(p): espelho_ligar(p))
 	_ui.add_child(_espelho_dialog)
+	# Titles and filters in the language of now, set each time a dialog opens.
+	for d in [_open_dialog, _save_dialog, _data_dialog, _report_dialog, _replay_dialog, _espelho_dialog]:
+		d.about_to_popup.connect(_dialog_texts)
 	# The file dialogs are the system's own on a screen; a scripted run (`roteiro.gd`)
 	# answers them itself, so it keeps the Godot ones.
 	scripted = Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--utsim-roteiro="))
@@ -425,6 +418,22 @@ func set_snap(on: bool, step: float) -> void:
 	_sync_bar()
 	_draw_edit_grid()
 	set_status(T("godot-gd-principal-encaixe_na_grade_passo_m", [T("godot-gd-ligado") if on else T("godot-gd-desligado"), str(step)]))
+
+
+## The titles and filters of the file dialogs, in the language of now.
+func _dialog_texts() -> void:
+	var modelos := "*.ron ; " + T("godot-gd-principal-dlg-filtro_modelos")
+	_open_dialog.title = T("godot-gd-principal-dlg-abrir")
+	_open_dialog.filters = PackedStringArray([modelos, "*.json ; " + T("godot-gd-principal-dlg-filtro_replays_gravados")])
+	_save_dialog.title = T("godot-gd-principal-dlg-salvar")
+	_save_dialog.filters = PackedStringArray([modelos])
+	_data_dialog.title = T("godot-gd-principal-dlg-dados")
+	_data_dialog.filters = PackedStringArray(["*.csv, *.txt, *.tsv ; " + T("godot-gd-principal-dlg-filtro_dados")])
+	_report_dialog.title = T("godot-gd-principal-dlg-relatorio")
+	_replay_dialog.title = T("godot-gd-principal-dlg-replay")
+	_replay_dialog.filters = PackedStringArray(["*.json ; " + T("godot-gd-principal-dlg-filtro_replays")])
+	_espelho_dialog.title = T("godot-gd-principal-dlg-espelho")
+	_espelho_dialog.filters = PackedStringArray(["*.json ; " + T("godot-gd-principal-dlg-filtro_espelho")])
 
 
 ## A text of the interface in the language of now (`UtsimDocument.texto`); the key itself
@@ -1124,7 +1133,7 @@ func _show_properties() -> void:
 		others.append(sel[k])
 	var extra_line := ""
 	if sel.size() > 1:
-		extra_line = "%d objetos selecionados: as mudanças valem para todos do mesmo tipo." % sel.size()
+		extra_line = T("godot-gd-principal-n_selecionados", [sel.size()])
 	ui.show_properties(name, others, extra_line, _driver_state(name))
 
 
@@ -1435,7 +1444,7 @@ func simulate(reps: int) -> bool:
 	if j == null:
 		set_status(T("godot-gd-principal-a_simulacao_nao_comecou", [model.last_error()]))
 		return false
-	_sim_status = "Simulando %d replicações..." % reps
+	_sim_status = T("godot-gd-principal-simulando", [reps])
 	_sync_sim()
 	cena.clear(true)
 	playback = null
@@ -1481,7 +1490,7 @@ func _aplicar_camadas() -> void:
 func _show_playback() -> void:
 	cena.show_connections = true
 	cena.build(playback, true)
-	cena.camada = CamadaSeguranca.criar(cena, model) if model != null and model.is_loaded() else null
+	cena.camada = CamadaSeguranca.criar(cena, model, T) if model != null and model.is_loaded() else null
 	cena.camada_ambiental = CamadaAmbiental.criar(cena, model, T) if model != null and model.is_loaded() else null
 	_aplicar_camadas()
 	var info := cena.info
@@ -1521,10 +1530,10 @@ func _show_summary() -> void:
 	var s: Dictionary = results.summary()
 	var lines := PackedStringArray()
 	for r in results.table():
-		lines.append("%s: %s saídas" % [r["name"], _mh(r["output"])])
+		lines.append(T("godot-gd-principal-resumo_saidas", [r["name"], _mh(r["output"])]))
 	var b = s.get("bottleneck")
 	_summary = {
-		"title": "Resultados (%d replicações)" % s["replications"],
+		"title": T("godot-gd-principal-resumo_titulo", [s["replications"]]),
 		"bottleneck": str(b) if b != null else "",
 		"lines": lines,
 	}
@@ -1929,7 +1938,7 @@ func open_pert(between: bool) -> void:
 	show_results(false)
 	_pert_names = names
 	_pert_between = between
-	var what := ("de %s até %s" % [names[0], names[1]]) if between and names.size() >= 2 else ", ".join(names)
+	var what := T("godot-gd-principal-pert_de_ate", [names[0], names[1]]) if between and names.size() >= 2 else ", ".join(names)
 	ui.open_pert("PERT/CPM: %s" % what)
 	_sync_panels()
 	pert_calculate("simulado")
@@ -1940,7 +1949,7 @@ func open_pert(between: bool) -> void:
 func pert_calculate(mode_id: String) -> void:
 	var m: Object = document_model()
 	if m == null:
-		ui.set_pert_info("O modelo tem problemas e não roda: corrija no Editar.", true)
+		ui.set_pert_info(T("godot-gd-principal-pert_modelo_com_problemas"), true)
 		return
 	var f: Dictionary = ui.pert_form()
 	var j: Object = m.start_pert(_pert_names, _pert_between, mode_id, float(f["deadline"]), int(f["samples"]))
@@ -1950,11 +1959,11 @@ func pert_calculate(mode_id: String) -> void:
 	if job != null:
 		set_status(T("godot-gd-principal-aguarde", [job.what()]))
 		return
-	ui.set_pert_info("Calculando (%s)..." % mode_id, false)
+	ui.set_pert_info(T("godot-gd-principal-pert_calculando", [T({"simulado": "godot-ui-pert-simulado", "classico": "godot-ui-pert-classico", "montecarlo": "godot-ui-pert-monte_carlo"}.get(mode_id, mode_id))]), false)
 	start_job(j, func(done):
 		var p: Object = done.pert()
 		if p == null:
-			ui.set_pert_info("Não calculou: %s" % done.error(), true)
+			ui.set_pert_info(T("godot-gd-principal-pert_nao_calculou", [done.error()]), true)
 			return
 		var base := model_path.get_basename() if model_path != "" else OS.get_user_data_dir().path_join("pert")
 		ui.set_pert(p, base + "_pert.html")

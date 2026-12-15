@@ -1321,7 +1321,8 @@ pub fn object_table(v: &ResultsView) -> Table {
             );
             let name = text(&r["name"]);
             let first = if b {
-                Cell::colored(name, colors::WARNING).tagged("gargalo", colors::WARNING)
+                Cell::colored(name, colors::WARNING)
+                    .tagged(tx("godot-ui-results-selo_gargalo"), colors::WARNING)
             } else if bs {
                 Cell::colored(name, colors::WARNING)
                     .tagged(tx("godot-ui-results-gargalo_no_turno"), colors::WARNING)
@@ -1943,7 +1944,7 @@ pub(crate) fn histogram_with(
         .height(height)
         .include_y(0.0)
         .y_axis_label(
-            RichText::new("contagem")
+            RichText::new(tx("godot-ui-results-contagem"))
                 .size(sizes::SMALL)
                 .color(colors::TEXT_WEAK),
         );
@@ -2243,7 +2244,11 @@ fn scenarios_tab(
         "Res_CenariosTexto",
         &mut mem.sc_text,
         6,
-        "[mais rápido]\nmaquina.process = Exp(mean: 2.0)\n\n[dois servidores]\nmaquina.capacity = 2",
+        &format!(
+            "[{}]\nmaquina.process = Exp(mean: 2.0)\n\n[{}]\nmaquina.capacity = 2",
+            tx("godot-ui-results-cenario_mais_rapido"),
+            tx("godot-ui-results-cenario_dois_servidores")
+        ),
     );
     ui.horizontal_wrapped(|ui| {
         ui.label(

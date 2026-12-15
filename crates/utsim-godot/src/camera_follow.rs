@@ -94,13 +94,16 @@ pub fn aviso(mode: &str, seguido: &str) -> String {
         .find(|(id, _)| *id == mode)
         .map_or(mode, |(_, l)| *l);
     match mode {
-        "orbita" => "Câmera de órbita.".to_owned(),
-        "planta" => {
-            "Planta (2D): vista de cima, sem perspectiva; arraste com o botão direito para mover."
-                .to_owned()
-        }
-        _ if seguido.is_empty() => "Escolha na lista o bloco que a câmera acompanha.".to_owned(),
-        _ => format!("Câmera {}: {seguido}.", label.to_lowercase()),
+        "orbita" => crate::texto::tx("godot-camera-aviso-orbita").to_owned(),
+        "planta" => crate::texto::tx("godot-camera-aviso-planta").to_owned(),
+        _ if seguido.is_empty() => crate::texto::tx("godot-camera-aviso-escolha").to_owned(),
+        _ => crate::texto::fx(
+            "godot-camera-aviso-seguindo",
+            &[
+                ("modo", crate::texto::sx(label.to_lowercase())),
+                ("seguido", crate::texto::sx(seguido.to_string())),
+            ],
+        ),
     }
 }
 

@@ -76,10 +76,18 @@ impl Editor {
             .model()
             .network
             .as_ref()
-            .ok_or("o modelo não tem rede de caminhos")?;
+            .ok_or_else(|| crate::texto::tx("godot-rede-sem_rede").to_string())?;
         edge_index(net, from, to)
             .map(|i| net.edges[i].clone())
-            .ok_or_else(|| format!("trecho {from} → {to} não existe"))
+            .ok_or_else(|| {
+                crate::texto::fx(
+                    "godot-rede-trecho_nao_existe",
+                    &[
+                        ("de", crate::texto::sx(from.to_string())),
+                        ("para", crate::texto::sx(to.to_string())),
+                    ],
+                )
+            })
     }
 
     /// Adds a node at `p` (snapped to `step`, 0: no grid) and, when `from` is a node,
@@ -123,13 +131,16 @@ impl Editor {
     pub fn rename_node(&mut self, from: &str, to: &str) -> Result<(), String> {
         let to = to.trim();
         if to.is_empty() {
-            return Err("o nome do nó não pode ficar vazio".into());
+            return Err(crate::texto::tx("godot-rede-nome_vazio").into());
         }
         if from == to {
             return Ok(());
         }
         if nodes(self.model()).iter().any(|n| n.name == to) {
-            return Err(format!("já existe um nó chamado \"{to}\""));
+            return Err(crate::texto::fx(
+                "godot-rede-nome_repetido",
+                &[("nome", crate::texto::sx(to.to_string()))],
+            ));
         }
         self.apply(Command::RenameNode {
             from: from.to_string(),
@@ -140,7 +151,7 @@ impl Editor {
     /// Removes the nodes (and their edges) in one undo step.
     pub fn remove_nodes(&mut self, names: &[String]) -> Result<(), String> {
         if names.is_empty() {
-            return Err("nenhum nó selecionado".into());
+            return Err(crate::texto::tx("godot-rede-nenhum_no").into());
         }
         self.apply(Command::Batch(
             names
@@ -152,7 +163,7 @@ impl Editor {
 
     pub fn add_edge(&mut self, from: &str, to: &str, two_way: bool) -> Result<(), String> {
         if from == to {
-            return Err("um trecho liga dois nós diferentes".into());
+            return Err(crate::texto::tx("godot-rede-trecho_mesmo_no").into());
         }
         self.apply(Command::AddEdge(EdgeDef {
             from: from.to_string(),

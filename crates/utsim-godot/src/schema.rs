@@ -276,6 +276,7 @@ pub fn section_title(id: &str) -> &str {
         "Piso e corredores" => tx("godot-secao-piso-e-corredores"),
         "Modelo" => tx("godot-secao-modelo"),
         "Pessoa" => tx("godot-secao-pessoa"),
+        "Qualidade, Segurança e Manutenção" => tx("godot-secao-abas"),
         other => other,
     }
 }
@@ -626,7 +627,9 @@ fn edit_dist(d: &mut Dist, sub: &str, v: &Value) -> Result<(), String> {
             Ok(())
         }
         key => {
-            let x = v.as_f64().ok_or("número esperado")?;
+            let x = v
+                .as_f64()
+                .ok_or_else(|| tx("godot-schema-numero_esperado").to_string())?;
             for (k, _, r) in params_mut(d) {
                 if k == key {
                     match r {
@@ -1050,10 +1053,12 @@ fn edit_size(
                 name,
             }
         }),
-        ("area_per_item", "") => f64_of(value, "área por item").map(|a| Command::SetAreaPerItem {
-            name,
-            area: Some(a),
-        }),
+        ("area_per_item", "") => {
+            f64_of(value, tx("godot-campo-area-por-item")).map(|a| Command::SetAreaPerItem {
+                name,
+                area: Some(a),
+            })
+        }
         _ => return None,
     })
 }
@@ -1503,8 +1508,8 @@ fn kind_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
             }
             if let Some((count, group)) = by {
                 for (key, label, v) in [
-                    ("mode.count", "Rótulo com quantas partes", count),
-                    ("mode.group", "Rótulo com o número da divisão", group),
+                    ("mode.count", tx("godot-campo-rotulo-partes"), count),
+                    ("mode.group", tx("godot-campo-rotulo-divisao"), group),
                 ] {
                     out.push(
                         Field::new(s, key, label, FieldType::Text, Value::Text(v.clone())).depth(1),
@@ -1524,7 +1529,7 @@ fn kind_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
                 "info",
                 tx("godot-campo-sem-parametros"),
                 FieldType::Info,
-                Value::Text("A saída só conta os itens que chegam.".into()),
+                Value::Text(tx("godot-campo-saida-so-conta").into()),
             ));
         }
         ObjectKind::Transporter {
@@ -1618,14 +1623,16 @@ fn kind_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
                         "route.info",
                         tx("godot-campo-trajeto-desenhado"),
                         FieldType::Info,
-                        Value::Text(format!(
-                            "{} m em {} nós; passagem {} u.t.; cabem {}; maior inclinação {}° (máx. {}°)",
-                            num(r.length, 2),
-                            r.nodes.len(),
-                            num(r.transit, 1),
-                            r.capacity,
-                            num(r.max_degrees, 1),
-                            num(r.limit, 0)
+                        Value::Text(fx(
+                            "godot-campo-trajeto-resumo",
+                            &[
+                                ("m", dx(num(r.length, 2))),
+                                ("nos", vx(&r.nodes.len())),
+                                ("passagem", dx(num(r.transit, 1))),
+                                ("cabem", vx(&r.capacity)),
+                                ("inclinacao", dx(num(r.max_degrees, 1))),
+                                ("max", dx(num(r.limit, 0))),
+                            ],
                         )),
                     ));
                     out.push(
@@ -1794,9 +1801,21 @@ fn kind_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
 
 /// The axes of a crane, as the inspector lists them: field, label, what it moves.
 const CRANE_AXES: [(&str, &str, &str); 3] = [
-    ("bridge", "Ponte", "ao longo do caminho"),
-    ("trolley", "Carro", "ao longo da viga, no vão"),
-    ("hoist", "Gancho", "subindo e descendo a carga"),
+    (
+        "bridge",
+        "godot-ponte-eixo-ponte",
+        "godot-ponte-eixo-ponte-mov",
+    ),
+    (
+        "trolley",
+        "godot-ponte-eixo-carro",
+        "godot-ponte-eixo-carro-mov",
+    ),
+    (
+        "hoist",
+        "godot-ponte-eixo-gancho",
+        "godot-ponte-eixo-gancho-mov",
+    ),
 ];
 
 /// Fields of an overhead crane (`ObjectKind::Crane`): the three axes, the hook, the
@@ -1828,9 +1847,9 @@ fn crane_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
         out.push(Field::new(
             s,
             &format!("{path}.info"),
-            label,
+            tx(label),
             FieldType::Info,
-            Value::Text(fx("godot-campo-movimento", &[("o_que", vx(&what))])),
+            Value::Text(fx("godot-campo-movimento", &[("o_que", vx(&tx(what)))])),
         ));
         out.push(
             float(
@@ -2014,10 +2033,8 @@ fn crane_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
                 &[("com", sx(others.join(", "))), ("m", sx(metres(lane.gap)))],
             )
         }
-        None if obj.size.is_none() => {
-            "Ligue as dimensões (Posição): comprimento do caminho × vão.".to_string()
-        }
-        None => "Sozinha no caminho".to_string(),
+        None if obj.size.is_none() => tx("godot-campo-ponte-ligue-dimensoes").to_string(),
+        None => tx("godot-campo-ponte-sozinha").to_string(),
     };
     out.push(Field::new(
         s,
@@ -3281,9 +3298,9 @@ fn default_on(model: &Model, obj: &ObjectDef, head: &str) -> Result<String, Stri
             None => ron::shifts(&default_table()),
         },
         _ => {
-            return Err(format!(
-                "{}.{head} não pode ser ligado ou desligado",
-                obj.name
+            return Err(fx(
+                "godot-schema-nao_liga",
+                &[("campo", sx(format!("{}.{head}", obj.name)))],
             ));
         }
     })
@@ -3383,7 +3400,10 @@ fn mutate(o: &mut ObjectDef, head: &str, rest: &str, v: &Value) -> Result<(), St
                 }
                 (ShiftSpec::Inline(t), "on_end") => t.on_end = end(v)?.unwrap_or_default(),
                 (ShiftSpec::Calendar { name, .. }, "calendar") => {
-                    let n = v.as_text().ok_or("nome do calendário esperado")?.trim();
+                    let n = v
+                        .as_text()
+                        .ok_or_else(|| tx("godot-schema-escolha_um_calendario").to_string())?
+                        .trim();
                     if n.is_empty() {
                         return Err(tx("godot-schema-escolha_um_calendario").into());
                     }
@@ -3659,7 +3679,9 @@ pub fn edit(model: &Model, object: &str, path: &str, value: &Value) -> Result<Co
                 ),
                 ("", Some(t)) => t.to_string(),
                 ("a" | "b", _) => {
-                    let v = value.as_f64().ok_or("número esperado")?;
+                    let v = value
+                        .as_f64()
+                        .ok_or_else(|| tx("godot-schema-numero_esperado").to_string())?;
                     if rest == "a" {
                         a = Some(v);
                     } else {

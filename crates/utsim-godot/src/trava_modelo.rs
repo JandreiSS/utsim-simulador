@@ -154,17 +154,19 @@ impl TravaModelo {
     /// "Em edição por ana no UTSim Qualidade desde 14:05", when someone else holds it.
     pub fn aviso(&self) -> Option<String> {
         if let Some((app, _)) = &self.cedida {
-            return Some(format!(
-                "Aberto no {}, que vai editar o modelo",
-                nome_app(app)
+            return Some(crate::texto::fx(
+                "godot-trava-aberto_no",
+                &[("app", crate::texto::sx(nome_app(app).to_string()))],
             ));
         }
         self.de_outro().map(|t| {
-            format!(
-                "Em edição por {} no {} desde {}",
-                t.pessoa,
-                nome_app(&t.app),
-                hora(t.desde_ms)
+            crate::texto::fx(
+                "godot-trava-em_edicao",
+                &[
+                    ("pessoa", crate::texto::sx(t.pessoa.clone())),
+                    ("app", crate::texto::sx(nome_app(&t.app).to_string())),
+                    ("hora", crate::texto::sx(hora(t.desde_ms))),
+                ],
             )
         })
     }
@@ -178,8 +180,9 @@ impl TravaModelo {
             self.abrir(arquivo);
         }
         match self.aviso() {
-            Some(a) => Err(format!(
-                "{a}. Para não apagar o trabalho de quem edita, salve com outro nome (Salvar como) ou espere a pessoa fechar o modelo."
+            Some(a) => Err(crate::texto::fx(
+                "godot-trava-recusa",
+                &[("aviso", crate::texto::sx(a))],
             )),
             None => Ok(()),
         }

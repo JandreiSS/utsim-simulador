@@ -130,14 +130,25 @@ pub fn abrir_arquivo(app: App, arquivo: &Path) -> Result<(), String> {
         .current_dir(dir)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("Não consegui abrir {}: {e}", exe.display()))
+        .map_err(|e| nao_abriu(&exe, &e))
+}
+
+/// The program at `exe` did not start.
+fn nao_abriu(exe: &Path, e: &std::io::Error) -> String {
+    crate::texto::fx(
+        "godot-outro_app-nao_abriu",
+        &[
+            ("exe", crate::texto::sx(exe.display().to_string())),
+            ("erro", crate::texto::sx(e.to_string())),
+        ],
+    )
 }
 
 /// What is missing, said to the user.
 pub fn falta(app: App) -> String {
-    format!(
-        "O {} não está instalado neste computador: instale pelo launcher do UTSim.",
-        app.nome()
+    crate::texto::fx(
+        "godot-outro_app-falta",
+        &[("app", crate::texto::sx(app.nome().to_string()))],
     )
 }
 
@@ -149,7 +160,7 @@ pub fn abrir(app: App, modelo: &Path, no: &str) -> Result<(), String> {
         .current_dir(dir)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("Não consegui abrir {}: {e}", exe.display()))
+        .map_err(|e| nao_abriu(&exe, &e))
 }
 
 #[cfg(test)]

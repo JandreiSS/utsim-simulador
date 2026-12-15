@@ -150,14 +150,14 @@ fn source_badge(model: Option<&Model>, name: &str) -> String {
     let mut parts = Vec::new();
     if let Some(t) = table {
         parts.push(match t.mode {
-            utsim_model::TableMode::Sequence => "sequência",
-            _ => "tabela",
+            utsim_model::TableMode::Sequence => crate::texto::tx("godot-cena-selo-sequencia"),
+            _ => crate::texto::tx("godot-cena-selo-tabela"),
         });
     } else if schedule.is_some() {
-        parts.push("horário");
+        parts.push(crate::texto::tx("godot-cena-selo-horario"));
     }
     if batch.is_some() {
-        parts.push("lote");
+        parts.push(crate::texto::tx("godot-cena-selo-lote"));
     }
     parts.join(", ")
 }
@@ -1867,7 +1867,10 @@ impl Playback {
                 }
                 let made = self.created[b].partition_point(|&c| c <= t);
                 if !self.created[b].is_empty() {
-                    shown.push_str(&format!(" · {made} criados"));
+                    shown.push_str(&format!(
+                        " · {}",
+                        crate::texto::fx("godot-cena-criados", &[("n", crate::texto::vx(&made))])
+                    ));
                 }
             }
             // A queue drawn as a conveyor (or on a waiting table) counts what does not fit
@@ -1883,8 +1886,7 @@ impl Playback {
                     .flatten()
                     .map_or(0, |belt| belt.hidden(content, ITEM_SIZE)),
             };
-            f.label
-                .push(style::label_text(&shown, content, hidden, received));
+            f.label.push(label_text(&shown, content, hidden, received));
         }
         // A dispatcher says how many of its members are free (idle) now.
         for (d, members) in &self.teams {
@@ -2211,6 +2213,25 @@ pub fn simple_shape(kind: &str) -> &'static str {
         Shape::Flag => "flag",
         _ => "box",
     }
+}
+
+/// The in-scene label of a block ([`style::label_text`]), with a sink's count of received
+/// items in the language of the interface.
+fn label_text(name: &str, content: usize, hidden: usize, received: Option<usize>) -> String {
+    let Some(n) = received else {
+        return style::label_text(name, content, hidden, None);
+    };
+    let mut text = crate::texto::fx(
+        "godot-cena-recebidos",
+        &[
+            ("nome", crate::texto::sx(name.to_string())),
+            ("n", crate::texto::vx(&n)),
+        ],
+    );
+    if hidden > 0 {
+        text.push_str(&format!(" +{hidden}"));
+    }
+    text
 }
 
 #[cfg(test)]

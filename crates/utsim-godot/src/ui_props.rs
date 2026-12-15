@@ -641,7 +641,7 @@ fn number(
         "",
     );
     if !unit.is_empty() {
-        ui.label(RichText::new(unit).color(colors::TEXT_WEAK));
+        ui.label(RichText::new(unit_label(unit)).color(colors::TEXT_WEAK));
     }
     let typed = typed?;
     let t = typed.trim().replace(',', ".");
@@ -1928,6 +1928,18 @@ fn parse_hex(s: &str) -> Option<[u8; 3]> {
     }
     let b = |k: usize| u8::from_str_radix(&h[k..k + 2], 16).ok();
     Some([b(0)?, b(2)?, b(4)?])
+}
+
+/// A unit of a field in the language of the interface (the schema writes them in
+/// Portuguese; the symbols stay as they are).
+fn unit_label(unit: &str) -> &str {
+    match unit {
+        "itens" => tx("godot-unidade-itens"),
+        "anos" => tx("godot-unidade-anos"),
+        "graus" => tx("godot-unidade-graus"),
+        "m/u.t." => tx("godot-unidade-m_por_ut"),
+        other => other,
+    }
 }
 
 #[cfg(test)]

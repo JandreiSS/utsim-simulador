@@ -298,7 +298,12 @@ impl Editor {
             .iter()
             .find(|a| a.name == name)
             .cloned()
-            .ok_or_else(|| format!("corredor \"{name}\" não existe"))
+            .ok_or_else(|| {
+                crate::texto::fx(
+                    "godot-corredor-nao_existe",
+                    &[("nome", crate::texto::sx(name.to_string()))],
+                )
+            })
     }
 
     /// Adds an aisle along `points` (two at least; consecutive duplicates are dropped).
@@ -358,7 +363,7 @@ impl Editor {
         p: [f64; 2],
     ) -> Result<(), String> {
         if index >= self.aisle(name)?.points.len() {
-            return Err("vértice inexistente".into());
+            return Err(crate::texto::tx("godot-corredor-vertice").into());
         }
         self.replace_aisle(name, |a| a.points[index] = rounded(p))
     }
@@ -371,7 +376,7 @@ impl Editor {
         p: [f64; 2],
     ) -> Result<(), String> {
         if index >= self.aisle(name)?.points.len() {
-            return Err("vértice inexistente".into());
+            return Err(crate::texto::tx("godot-corredor-vertice").into());
         }
         self.replace_aisle(name, |a| {
             let z = a.heights.get(index).copied().unwrap_or(0.0);
@@ -386,7 +391,7 @@ impl Editor {
             return Err("o corredor precisa de ao menos 2 pontos: exclua o corredor".into());
         }
         if index >= a.points.len() {
-            return Err("vértice inexistente".into());
+            return Err(crate::texto::tx("godot-corredor-vertice").into());
         }
         self.replace_aisle(name, |a| {
             a.remove_point(index);
@@ -402,7 +407,7 @@ impl Editor {
     pub fn rename_aisle(&mut self, from: &str, to: &str) -> Result<(), String> {
         let to = to.trim().to_string();
         if to.is_empty() {
-            return Err("o nome do corredor não pode ficar vazio".into());
+            return Err(crate::texto::tx("godot-corredor-nome_vazio").into());
         }
         self.replace_aisle(from, |a| a.name = to)
     }
@@ -450,7 +455,10 @@ impl Editor {
             .into_iter()
             .find(|b| b.name == object)
             .ok_or_else(|| {
-                format!("\"{object}\" não tem área ocupada (só objetos fixos têm ponto de acesso)")
+                crate::texto::fx(
+                    "godot-corredor-sem_area",
+                    &[("objeto", crate::texto::sx(object.to_string()))],
+                )
             })?;
         let (dx, dy) = (p[0] - body.center[0], p[1] - body.center[1]);
         let (s, c) = (-body.yaw).sin_cos();

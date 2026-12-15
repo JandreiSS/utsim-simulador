@@ -126,21 +126,32 @@ impl Fonte {
     pub fn de(texto: &str) -> Result<Fonte, String> {
         let t = texto.trim();
         if t.is_empty() {
-            return Err("fonte vazia".into());
+            return Err(crate::texto::tx("godot-espelho-fonte_vazia").into());
         }
         let Some(rest) = t.strip_prefix("http://") else {
             if t.starts_with("https://") {
-                return Err("https não é aceito: o painel do gêmeo serve http".into());
+                return Err(crate::texto::tx("godot-espelho-https").into());
             }
             return Ok(Fonte::Arquivo(PathBuf::from(t)));
         };
         let authority = rest.split('/').next().unwrap_or_default();
-        let (host, porta) = authority
-            .rsplit_once(':')
-            .ok_or_else(|| format!("{t}: falta a porta"))?;
-        let porta: u16 = porta.parse().map_err(|_| format!("{t}: porta inválida"))?;
+        let (host, porta) = authority.rsplit_once(':').ok_or_else(|| {
+            crate::texto::fx(
+                "godot-espelho-falta_porta",
+                &[("t", crate::texto::sx(t.to_string()))],
+            )
+        })?;
+        let porta: u16 = porta.parse().map_err(|_| {
+            crate::texto::fx(
+                "godot-espelho-porta_invalida",
+                &[("t", crate::texto::sx(t.to_string()))],
+            )
+        })?;
         if host.is_empty() {
-            return Err(format!("{t}: falta o endereço"));
+            return Err(crate::texto::fx(
+                "godot-espelho-falta_endereco",
+                &[("t", crate::texto::sx(t.to_string()))],
+            ));
         }
         Ok(Fonte::Http {
             host: host.to_string(),
@@ -156,7 +167,10 @@ impl Fonte {
         };
         let m: Mensagem = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         if m.formato != 1 {
-            return Err(format!("formato {} do espelho não reconhecido", m.formato));
+            return Err(crate::texto::fx(
+                "godot-espelho-formato",
+                &[("n", crate::texto::vx(&m.formato))],
+            ));
         }
         Ok(m)
     }
@@ -168,7 +182,12 @@ fn http_get(host: &str, porta: u16, path: &str) -> Result<Vec<u8>, String> {
         .to_socket_addrs()
         .map_err(|e| format!("{host}:{porta}: {e}"))?
         .next()
-        .ok_or_else(|| format!("{host}:{porta}: endereço não encontrado"))?;
+        .ok_or_else(|| {
+            crate::texto::fx(
+                "godot-espelho-endereco_nao_encontrado",
+                &[("t", crate::texto::sx(format!("{host}:{porta}")))],
+            )
+        })?;
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(1))
         .map_err(|e| format!("{host}:{porta}: {e}"))?;
     let _ = s.set_read_timeout(Some(Duration::from_secs(2)));

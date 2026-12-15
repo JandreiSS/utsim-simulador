@@ -54,7 +54,9 @@ pub fn decidir(nossa: Option<Marca>, agora: Option<Marca>, pendente: bool) -> Di
 }
 
 /// The refusal of "Salvar" over a file someone else changed.
-pub const RECUSA: &str = "Outro app gravou este modelo depois que você o abriu. Para não apagar o trabalho dele, use Salvar como (outro arquivo), ou abra o modelo de novo para partir do que está no disco.";
+pub fn recusa() -> String {
+    crate::texto::tx("godot-disco-recusa").to_string()
+}
 
 #[cfg(test)]
 mod tests {

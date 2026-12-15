@@ -26,7 +26,8 @@ pub fn lateral(model: &Model, path: Option<&Path>) -> Option<Lateral> {
 /// A camada da replicação `replication` (roda a replicação de novo, com a mesma semente da
 /// reprodução).
 pub fn camada(model: &Model, path: Option<&Path>, replication: u32) -> Result<Camada3d, String> {
-    let l = lateral(model, path).ok_or_else(|| "o modelo não tem bloco ambiental".to_string())?;
+    let l = lateral(model, path)
+        .ok_or_else(|| crate::texto::tx("godot-ambiental-sem_bloco").to_string())?;
     Camada3d::calcular(model, &l, replication)
 }
 

@@ -36,12 +36,12 @@ pub fn level_color(level: Option<u8>) -> [f32; 3] {
 /// Nome do tipo de zona, para o rotulo.
 pub fn kind_name(kind: ZoneKind) -> &'static str {
     match kind {
-        ZoneKind::Vehicle => "Veículos",
-        ZoneKind::Machine => "Máquina",
-        ZoneKind::SuspendedLoad => "Carga suspensa",
-        ZoneKind::Noise => "Ruído",
-        ZoneKind::Heat => "Calor",
-        _ => "Outro",
+        ZoneKind::Vehicle => crate::texto::tx("godot-seguranca-zona-veiculos"),
+        ZoneKind::Machine => crate::texto::tx("godot-seguranca-zona-maquina"),
+        ZoneKind::SuspendedLoad => crate::texto::tx("godot-zone-edit-carga_suspensa"),
+        ZoneKind::Noise => crate::texto::tx("godot-zone-edit-ruido"),
+        ZoneKind::Heat => crate::texto::tx("godot-zone-edit-calor"),
+        _ => crate::texto::tx("godot-zone-edit-outro"),
     }
 }
 

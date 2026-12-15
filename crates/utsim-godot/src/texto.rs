@@ -95,6 +95,18 @@ mod tests {
         assert!(missing.is_empty(), "{missing:#?}");
     }
 
+    /// Every language file has the same keys as Portuguese (Brazil), with the same
+    /// arguments: a key in one language and not in another shows up in Portuguese (or as
+    /// the key itself) on that screen. The family's check (`utsim_idiomas::conferencia`).
+    #[test]
+    fn every_language_has_the_keys_of_portuguese() {
+        let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../idiomas");
+        let relatorios = utsim_idiomas::conferencia::conferir(&raiz);
+        assert!(relatorios.len() >= 10, "{relatorios:?}");
+        let texto = utsim_idiomas::conferencia::texto(&relatorios);
+        assert!(texto.is_empty(), "\n{texto}");
+    }
+
     /// Every key the GDScript side asks for (`T("godot-gd-...")`) is in `godot.ftl`.
     #[test]
     fn every_key_of_the_scripts_exists() {

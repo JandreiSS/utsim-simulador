@@ -185,11 +185,34 @@ impl Andar {
 
     /// A dica que a tela mostra enquanto anda.
     pub fn dica(&self) -> String {
-        format!(
-            "{}: WASD anda · mouse olha · Shift corre · E/Q sobe e desce · V {} · roda: {} m/s · clique abre o painel · Esc sai",
-            if self.voo { "Voando" } else { "Andando" },
-            if self.voo { "volta ao chão" } else { "voa" },
-            fmt_vel(self.velocidade)
+        let t = crate::texto::tx;
+        crate::texto::fx(
+            "godot-andar-dica",
+            &[
+                (
+                    "modo",
+                    crate::texto::sx(
+                        t(if self.voo {
+                            "godot-andar-voando"
+                        } else {
+                            "godot-andar-andando"
+                        })
+                        .to_string(),
+                    ),
+                ),
+                (
+                    "v",
+                    crate::texto::sx(
+                        t(if self.voo {
+                            "godot-andar-volta_ao_chao"
+                        } else {
+                            "godot-andar-voa"
+                        })
+                        .to_string(),
+                    ),
+                ),
+                ("vel", crate::texto::sx(fmt_vel(self.velocidade))),
+            ],
         )
     }
 }

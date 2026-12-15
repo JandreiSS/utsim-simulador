@@ -351,7 +351,23 @@ fn edit_panel(
     ui.separator();
     heading(ui, tx("godot-ui-left-objetos"));
     search(ui, mem, reg);
-    let list_h = (ui.available_height() - 34.0).max(60.0);
+    // Room for the checkbox below the list: one line, or two when its text (longer in
+    // some languages) wraps in the panel.
+    let check_w = ui
+        .painter()
+        .layout_no_wrap(
+            tx("godot-ui-left-mostrar_obstaculos_e_folgas").to_owned(),
+            egui::TextStyle::Body.resolve(ui.style()),
+            colors::TEXT,
+        )
+        .size()
+        .x;
+    let below = if check_w + 28.0 > ui.available_width() {
+        54.0
+    } else {
+        34.0
+    };
+    let list_h = (ui.available_height() - below).max(60.0);
     let wanted = mem.search.trim().to_lowercase();
     let area = ScrollArea::vertical()
         .id_salt("utsim_objetos")

@@ -113,7 +113,8 @@ func _check(path: String) -> void:
 	print("  custo médio por quadro: ponte %.3f ms, cena %.3f ms (%d quadros, depuração)" % [
 		bridge / 1000.0 / (steps + 1), apply / 1000.0 / (steps + 1), steps + 1])
 	# QS6: a camada de segurança e qualidade liga, desenha e acompanha a reprodução.
-	cena.camada = CamadaSeguranca.criar(cena, model)
+	var tr := func(chave: String, args: Array) -> String: return "%s %s" % [chave, args]
+	cena.camada = CamadaSeguranca.criar(cena, model, tr)
 	if cena.camada == null:
 		_fail("%s: a camada de segurança não foi criada" % path)
 	else:
@@ -125,7 +126,6 @@ func _check(path: String) -> void:
 			cena.camada.lista_quase().size(), cena.camada.seg.people().size()])
 	# AM13: a camada Ambiental, só nos modelos com bloco ambiental. O medidor mostra a mesma
 	# potência que a ponte (a curva de carga do UTSim Ambiental) e a soma das colunas.
-	var tr := func(chave: String, args: Array) -> String: return "%s %s" % [chave, args]
 	cena.camada_ambiental = CamadaAmbiental.criar(cena, model, tr)
 	if cena.camada_ambiental != null:
 		var ca := cena.camada_ambiental

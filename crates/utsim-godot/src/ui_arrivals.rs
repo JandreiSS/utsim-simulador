@@ -108,9 +108,9 @@ impl Unit {
 
     pub fn name(self) -> &'static str {
         match self {
-            Unit::Seconds => "segundos",
-            Unit::Minutes => "minutos",
-            Unit::Hours => "horas",
+            Unit::Seconds => tx("godot-ui-arrivals-unidade-segundos"),
+            Unit::Minutes => tx("godot-ui-arrivals-unidade-minutos"),
+            Unit::Hours => tx("godot-ui-arrivals-unidade-horas"),
         }
     }
 }
@@ -182,7 +182,7 @@ pub fn parse_time(text: &str, cycle: Option<f64>) -> Result<f64, String> {
             .parse()
             .ok()
             .filter(|d| *d >= 1)
-            .ok_or_else(|| format!("dia inválido em \"{t}\" (a partir de 1)"))?;
+            .ok_or_else(|| fx("godot-ui-arrivals-dia_invalido", &[("t", vx(&t))]))?;
         let unit = unit.ok_or_else(|| tx("godot-ui-arrivals-use_um_numero").to_string())?;
         return Ok(parse_time(hm, cycle)? + f64::from(day - 1) * 24.0 * unit.per_hour());
     }
@@ -1079,11 +1079,11 @@ fn table_editor(
         ui.spacing_mut().item_spacing.x = gap;
         head(ui, "#", wn);
         if times {
-            head(ui, "instante", wat + EDIT_SLACK);
+            head(ui, tx("godot-ui-arrivals-col-instante"), wat + EDIT_SLACK);
         }
-        head(ui, "qtd", wc + EDIT_SLACK);
-        head(ui, "tipo", wt);
-        head(ui, "rótulos", wl + EDIT_SLACK);
+        head(ui, tx("godot-ui-arrivals-col-qtd"), wc + EDIT_SLACK);
+        head(ui, tx("godot-ui-arrivals-col-tipo"), wt);
+        head(ui, tx("godot-ui-arrivals-col-rotulos"), wl + EDIT_SLACK);
     });
     let mut op = None;
     let n = t.rows.len();
@@ -1149,7 +1149,7 @@ fn table_editor(
                 &labels_text(&r.labels),
                 wl,
                 false,
-                "nome=valor",
+                tx("godot-ui-arrivals-nome_valor"),
             ) {
                 match parse_labels(&typed) {
                     Ok(l) => {

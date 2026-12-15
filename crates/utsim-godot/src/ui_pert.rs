@@ -231,7 +231,7 @@ pub fn summary(d: &Value) -> Vec<(String, Color32)> {
 pub fn distribution_text(d: &Value) -> String {
     let source = match d["mode"].as_str() {
         Some("classico") => tx("godot-ui-pert-aproximacao_normal_do_pert_classico"),
-        Some("montecarlo") => "sorteios",
+        Some("montecarlo") => tx("godot-ui-pert-sorteios"),
         _ => tx("godot-ui-pert-unidades_observadas"),
     };
     let marker = if d["total"]["deadline"].is_object() {
@@ -672,10 +672,12 @@ fn diagram(ui: &mut Ui, reg: &mut Registry, d: &Value) {
         clip.text(
             r.min + vec2(6.0, r.height() * 0.73),
             Align2::LEFT_TOP,
-            format!(
-                "folga {}  crít. {}%",
-                fmt(b, "total_float"),
-                (c * 100.0).round()
+            fx(
+                "godot-ui-pert-folga_crit",
+                &[
+                    ("folga", vx(&fmt(b, "total_float"))),
+                    ("crit", vx(&(c * 100.0).round())),
+                ],
             ),
             small.clone(),
             if crit { HOT } else { LINE },

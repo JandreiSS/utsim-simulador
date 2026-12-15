@@ -144,8 +144,8 @@ pub fn show_status(
             }
             if let Some(p) = v.progress {
                 let r = child
-                    .button("Cancelar")
-                    .on_hover_text("Para na próxima replicação");
+                    .button(crate::texto::tx("godot-ui-bottom-cancelar"))
+                    .on_hover_text(crate::texto::tx("godot-ui-bottom-cancelar_dica"));
                 named(&child, reg, "Botao_Cancelar", &r, "Cancelar");
                 if r.clicked() {
                     out.push("cancelar".into());
