@@ -2036,7 +2036,8 @@ godot-gd-espelho-vista-real = Vista: a fábrica real (espelho do gêmeo).
 godot-gd-espelho-vista-simulado = Vista: a simulação do modelo; o espelho continua ligado.
 godot-gd-espelho-vista-comparar = Vista: a simulação com a fase real no piso; o rótulo diz onde a fábrica e o modelo diferem.
 aba-qual-sem-unidade = O modelo não está numa pasta de unidade do UTSim Qualidade: salve-o em modelos/ de uma unidade para ver aqui as não conformidades e as ações do nó.
-aba-qual-erro = Não deu para ler a unidade do UTSim Qualidade: { $erro }
+aba-qual-erro = Não deu para ler a unidade do UTSim Qualidade: { $erro }. Abra a pasta no UTSim Qualidade, ou peça uma cópia do unidade.json a quem criou a unidade.
+aba-qual-ilegiveis = { $n } arquivo(s) da unidade não puderam ser lidos e ficam fora deste resumo: { $arquivos }. Se o Drive ainda está copiando, eles entram sozinhos em alguns segundos; senão, abra a unidade no UTSim Qualidade para refazer o registro.
 aba-qual-unidade = Na unidade { $unidade } (postos: { $postos })
 aba-qual-unidade-sem-posto = Na unidade { $unidade } (nenhum posto ligado a este nó)
 aba-qual-ncs = { $n ->
@@ -2119,3 +2120,12 @@ aba-qual-ver-aprovado = aprovado
 aba-qual-ver-condicional = condicional
 aba-qual-ver-reprovado = reprovado
 aba-qual-ver-sem = sem veredito
+
+# Arquivos ruins: o que fazer (arquivo_ruim.rs)
+godot-arquivo-nao_existe = Veja se o arquivo foi movido ou renomeado e abra-o pelo novo lugar.
+godot-arquivo-sem_leitura = Veja se outro programa está com o arquivo aberto e se você tem permissão para lê-lo.
+godot-arquivo-sintaxe = O arquivo foi cortado ou editado à mão: corrija o ponto indicado (linha:coluna) num editor de texto, ou abra uma cópia anterior (o Drive guarda as versões do arquivo).
+godot-arquivo-formato_novo = O modelo foi salvo por um UTSim mais novo: atualize o UTSim para abri-lo.
+godot-arquivo-invalido = Corrija os itens listados num editor de texto, ou abra uma cópia anterior do modelo.
+godot-arquivo-reproducao = O arquivo não é uma reprodução do UTSim ou foi cortado: grave-a de novo (utsim run --replay) ou abra o modelo .ron.
+godot-arquivo-espelho = O arquivo { $arquivo } não é um espelho do gêmeo que dê para ler ({ $erro }). Escolha o arquivo que o utsim gemeo … --espelho escreve.

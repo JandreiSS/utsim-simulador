@@ -667,9 +667,11 @@ impl TwinConfig {
                 ));
             }
             let Some(obj) = model.objects.iter().find(|o| o.name == r.object) else {
+                let nomes: Vec<&str> = model.objects.iter().map(|o| o.name.as_str()).collect();
                 errors.push(format!(
-                    "{at}: o objeto '{}' não existe no modelo",
-                    r.object
+                    "{at}: o objeto '{}' não existe no modelo; corrija o nome na regra (objetos do modelo: {})",
+                    r.object,
+                    nomes.join(", ")
                 ));
                 continue;
             };

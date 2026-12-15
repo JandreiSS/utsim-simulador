@@ -315,7 +315,7 @@ impl Editor {
     pub fn open(path: &Path) -> Result<Editor, String> {
         Document::open(path)
             .map(Editor::with)
-            .map_err(|e| e.to_string())
+            .map_err(|e| crate::arquivo_ruim::modelo(&e))
     }
 
     fn with(doc: Document) -> Editor {

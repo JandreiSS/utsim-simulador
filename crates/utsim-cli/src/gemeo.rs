@@ -422,6 +422,11 @@ fn reproduce(r: Reproduce) -> Result<(), String> {
         return Err("--painel na reprodução precisa de --velocidade (de uma vez, a sessão termina antes de o painel abrir)".into());
     }
     let rec = Recording::open(&path)?;
+    if let Some(onde) = &rec.cortada {
+        eprintln!(
+            "aviso: a última linha da gravação ({onde}) foi cortada no meio (o gêmeo parou enquanto a escrevia) e fica de fora; o resto é reproduzido"
+        );
+    }
     let (config_text, config_dir) = match &config {
         Some(c) => (
             std::fs::read_to_string(c).map_err(|e| format!("{}: {e}", c.display()))?,

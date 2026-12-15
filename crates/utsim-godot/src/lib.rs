@@ -35,6 +35,7 @@ mod ambiental_class;
 pub mod andamento;
 pub mod andar;
 pub mod ao_vivo;
+pub mod arquivo_ruim;
 pub mod camera_follow;
 pub mod coords;
 pub mod dados;
@@ -141,7 +142,7 @@ pub(crate) fn strings<S: AsRef<str>>(list: &[S]) -> PackedStringArray {
 fn messages(e: &ModelError) -> Vec<String> {
     match e {
         ModelError::Invalid(list) => list.clone(),
-        other => vec![other.to_string()],
+        other => vec![crate::arquivo_ruim::modelo(other)],
     }
 }
 
@@ -512,7 +513,8 @@ impl UtsimModel {
             .and_then(|text| {
                 serde_json::from_str::<Replay>(&text)
                     .map_err(|e| format!("replay inválido em {}: {e}", path.display()))
-            });
+            })
+            .map_err(|e| crate::arquivo_ruim::reproducao(&e));
         match read {
             Ok(r) => {
                 put(&mut d, "ok", true);

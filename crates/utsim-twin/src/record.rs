@@ -295,6 +295,10 @@ pub struct Recording {
     pub session: PathBuf,
     pub header: SessionHeader,
     pub lines: Vec<Line>,
+    /// The last line of the session, cut in the middle (the twin stopped while writing
+    /// it: power cut, the process killed): `"arquivo, linha N"`. It is left out and the
+    /// rest is reproduced.
+    pub cortada: Option<String>,
 }
 
 impl Recording {
@@ -333,22 +337,43 @@ impl Recording {
             .collect();
         files.sort();
         let mut lines = Vec::new();
-        for f in files {
-            let r = BufReader::new(File::open(&f).map_err(|e| format!("{}: {e}", f.display()))?);
-            for (i, l) in r.lines().enumerate() {
-                let l = l.map_err(|e| format!("{}: {e}", f.display()))?;
+        let mut cortada = None;
+        let n_files = files.len();
+        for (k, f) in files.iter().enumerate() {
+            let r = BufReader::new(File::open(f).map_err(|e| format!("{}: {e}", f.display()))?);
+            let texto: Vec<(usize, String)> = r
+                .lines()
+                .enumerate()
+                .map(|(i, l)| l.map(|l| (i, l)))
+                .collect::<Result<_, _>>()
+                .map_err(|e| format!("{}: {e}", f.display()))?;
+            let ultima = texto.iter().rposition(|(_, l)| !l.trim().is_empty());
+            for (j, (i, l)) in texto.iter().enumerate() {
                 if l.trim().is_empty() {
                     continue;
                 }
-                let line: Line = serde_json::from_str(&l)
-                    .map_err(|e| format!("{}, linha {}: {e}", f.display(), i + 1))?;
-                lines.push(line);
+                match serde_json::from_str::<Line>(l) {
+                    Ok(line) => lines.push(line),
+                    // The very end of the session: the line being written when it stopped.
+                    Err(_) if k + 1 == n_files && Some(j) == ultima => {
+                        cortada = Some(format!("{}, linha {}", f.display(), i + 1));
+                    }
+                    Err(e) => {
+                        return Err(format!(
+                            "{}, linha {}: {e}. A gravação está danificada nesse ponto: \
+                             apague essa linha num editor de texto para reproduzir o resto",
+                            f.display(),
+                            i + 1
+                        ));
+                    }
+                }
             }
         }
         Ok(Recording {
             session,
             header,
             lines,
+            cortada,
         })
     }
 }

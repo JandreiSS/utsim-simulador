@@ -201,6 +201,8 @@ pub struct ResumoQualidade {
     pub instrumentos: Vec<InstrumentoNo>,
     /// The unit could not be read (why).
     pub erro: Option<String>,
+    /// Files of the unit that did not read (relative to it): left out of the summary.
+    pub ilegiveis: Vec<String>,
     /// The model is in no unit folder.
     pub sem_unidade: bool,
 }
@@ -472,6 +474,19 @@ pub fn data_de_dias(z: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// The files of `u` that do not read (relative to the unit, with `/`).
+fn ilegiveis(u: &Unidade) -> Vec<String> {
+    u.pendentes
+        .keys()
+        .map(|p| {
+            p.strip_prefix(u.raiz())
+                .unwrap_or(p)
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+        .collect()
+}
+
 /// The unit kept open between frames, read again every [`RELER`].
 #[derive(Default)]
 pub struct Leitor {
@@ -535,7 +550,10 @@ impl Leitor {
                 erro: Some(e.clone()),
                 ..ResumoQualidade::default()
             },
-            (Some(u), None) => do_no(u, modelo, no, caracteristicas, &hoje()),
+            (Some(u), None) => ResumoQualidade {
+                ilegiveis: ilegiveis(u),
+                ..do_no(u, modelo, no, caracteristicas, &hoje())
+            },
             (None, None) => ResumoQualidade {
                 sem_unidade: true,
                 ..ResumoQualidade::default()
@@ -719,6 +737,51 @@ mod tests {
             "2026-12-03",
         );
         assert!(r.postos.is_empty());
+    }
+
+    /// A copy of the fixture unit in a temporary folder.
+    fn copia_da_unidade(nome: &str) -> PathBuf {
+        fn copiar(de: &Path, para: &Path) {
+            std::fs::create_dir_all(para).unwrap();
+            for e in std::fs::read_dir(de).unwrap().flatten() {
+                let alvo = para.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &alvo);
+                } else {
+                    std::fs::copy(e.path(), alvo).unwrap();
+                }
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("utsim-qual-{nome}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copiar(&fixture(), &dir);
+        dir
+    }
+
+    #[test]
+    fn a_bad_file_of_the_unit_is_named_and_a_bad_manifest_is_an_error() {
+        let dir = copia_da_unidade("ruim");
+        std::fs::write(
+            dir.join("ops/1797030563999-qualidade-ffff.json"),
+            "{\"op\": ",
+        )
+        .unwrap();
+        let modelo = dir.join("modelos/linha.ron");
+        let mut l = Leitor::default();
+        let r = l.resumo(Some(&modelo), "maquina", &[]).unwrap();
+        // The rest of the unit still reads.
+        assert_eq!((r.ncs.len(), r.acoes.len()), (2, 6));
+        assert_eq!(r.ilegiveis, vec!["ops/1797030563999-qualidade-ffff.json"]);
+        std::fs::write(dir.join("unidade.json"), "{\"nome\": ").unwrap();
+        let mut l = Leitor::default();
+        let r = l.resumo(Some(&modelo), "maquina", &[]).unwrap();
+        assert!(
+            r.erro
+                .as_deref()
+                .is_some_and(|e| e.contains("unidade.json")),
+            "{r:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -240,6 +240,11 @@ instantes, pelo mesmo gêmeo: o relatório sai **idêntico** ao da sessão, sem 
 relógio. `--modelo` e `--config` trocam o modelo ou o arquivo do gêmeo gravados (com aviso
 quando diferem).
 
+Uma sessão que parou no meio de uma escrita (falta de energia, o processo encerrado) pode
+terminar numa linha cortada: a reprodução a deixa de fora, avisa qual foi e reproduz o
+resto. Uma linha estragada no meio da sessão é um erro que diz o arquivo e a linha: apague
+essa linha num editor de texto para reproduzir o resto.
+
 **Pessoas.** Localização e identificação de pessoas são dados pessoais (LGPD). Com
 `anonymize_people: true` (padrão), os tags das regras com `person: true` e os tags que
 contêm um dos textos de `record.people` viram apelidos estáveis (`pessoa-...`), e os textos

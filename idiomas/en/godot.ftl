@@ -2036,7 +2036,8 @@ godot-gd-espelho-vista-real = View: the real plant (the twin's mirror).
 godot-gd-espelho-vista-simulado = View: the model's simulation; the mirror stays on.
 godot-gd-espelho-vista-comparar = View: the simulation with the real phase on the floor; the label says where the plant and the model differ.
 aba-qual-sem-unidade = The model is not in a UTSim Qualidade unit folder: save it in a unit's modelos/ folder to see the node's non-conformities and actions here.
-aba-qual-erro = Could not read the UTSim Qualidade unit: { $erro }
+aba-qual-erro = Could not read the UTSim Qualidade unit: { $erro }. Open the folder in UTSim Qualidade, or ask whoever created the unit for a copy of unidade.json.
+aba-qual-ilegiveis = { $n } file(s) of the unit could not be read and are left out of this summary: { $arquivos }. If Drive is still copying, they come in by themselves in a few seconds; otherwise open the unit in UTSim Qualidade to record them again.
 aba-qual-unidade = In unit { $unidade } (stations: { $postos })
 aba-qual-unidade-sem-posto = In unit { $unidade } (no station linked to this node)
 aba-qual-ncs = { $n ->
@@ -2119,3 +2120,12 @@ aba-qual-ver-aprovado = passed
 aba-qual-ver-condicional = conditional
 aba-qual-ver-reprovado = failed
 aba-qual-ver-sem = no verdict
+
+# Arquivos ruins: o que fazer (arquivo_ruim.rs)
+godot-arquivo-nao_existe = Check whether the file was moved or renamed, and open it from its new place.
+godot-arquivo-sem_leitura = Check whether another program has the file open and whether you may read it.
+godot-arquivo-sintaxe = The file was cut short or edited by hand: fix the point shown (line:column) in a text editor, or open an earlier copy (Drive keeps the file's versions).
+godot-arquivo-formato_novo = The model was saved by a newer UTSim: update UTSim to open it.
+godot-arquivo-invalido = Fix the listed items in a text editor, or open an earlier copy of the model.
+godot-arquivo-reproducao = The file is not a UTSim replay or was cut short: record it again (utsim run --replay) or open the .ron model.
+godot-arquivo-espelho = The file { $arquivo } is not a readable twin mirror ({ $erro }). Pick the file that utsim gemeo … --espelho writes.

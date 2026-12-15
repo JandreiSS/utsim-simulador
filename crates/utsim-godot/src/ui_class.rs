@@ -862,6 +862,8 @@ impl UtsimUi {
         self.indicadores = None;
         self.ind_rx = None;
         self.props_key = None;
+        // Another model (or the same one again): its quality unit is read anew.
+        self.qualidade = Default::default();
         self.host.invalidate();
     }
 

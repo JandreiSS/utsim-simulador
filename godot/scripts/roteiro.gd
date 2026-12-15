@@ -46,7 +46,11 @@
 ##      the floor points of a script written for 1600x900 stay out of the panels
 ##    - `{"focar": {"objeto": "empilhadeira_1", "distancia": 4.0, "giro": 0.5, "inclinacao": 0.3}}`:
 ##      the orbit camera on a block (as the `focar` of the model captures)
-##    - `{"abrir": "../../examples/agvs.ron"}`, `{"novo": true}`, `{"modo": "simular"}`
+##    - `{"abrir": "../../examples/agvs.ron"}`, `{"novo": true}`, `{"modo": "simular"}`;
+##      `{"abrir": ..., "falha": true}`: the file must be refused (the app stays up)
+##    - `{"escrever": {"arquivo": "{saida}/ruim.ron", "texto": "..."}}`: writes a file;
+##      `{"copiar": {"de": "unidade_qualidade", "para": "{saida}/unidade"}}`: copies a file
+##      or a folder
 ##    - `{"fechar_janela": true}`: the X of the window (the close request); the window does
 ##      not close in the roteiro, the check `fechou` says whether it would have
 ##    - `{"conferir": {...}}`: assertions on the document and the interface (see `_check`).
@@ -461,7 +465,11 @@ func _step(s: Dictionary, k: int) -> void:
 		await _frames(2)
 	elif s.has("abrir"):
 		var path := _resolve(_base, String(s["abrir"]))
-		if not _main.open_model(path):
+		var opened: bool = _main.open_model(path)
+		if s.get("falha", false):
+			if opened:
+				_fail("passo %d: abriu %s, que devia ser recusado" % [k, path])
+		elif not opened:
 			_fail("passo %d: não abriu %s" % [k, path])
 		# A replay builds its scene on a thread of the bridge.
 		if not await _wait_idle(300.0):
@@ -520,10 +528,44 @@ func _step(s: Dictionary, k: int) -> void:
 			f.close()
 			_main._check_disk()
 		await _frames(5)
+	elif s.has("escrever"):
+		var w: Dictionary = s["escrever"]
+		var path := _resolve(_base, String(w["arquivo"]))
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f == null:
+			_fail("passo %d: não gravou %s" % [k, path])
+		else:
+			f.store_string(String(w.get("texto", "")))
+			f.close()
+	elif s.has("copiar"):
+		var c: Dictionary = s["copiar"]
+		var from := _resolve(_base, String(c["de"]))
+		var to := _resolve(_base, String(c["para"]))
+		if not _copy_tree(from, to):
+			_fail("passo %d: não copiou %s para %s" % [k, from, to])
 	elif s.has("conferir"):
 		_check(s["conferir"], k)
 	else:
 		_fail("passo %d desconhecido: %s" % [k, s])
+
+
+## Copies a file, or a folder with everything in it.
+func _copy_tree(from: String, to: String) -> bool:
+	if FileAccess.file_exists(from):
+		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
+		return DirAccess.copy_absolute(from, to) == OK
+	var d := DirAccess.open(from)
+	if d == null:
+		return false
+	DirAccess.make_dir_recursive_absolute(to)
+	for f in d.get_files():
+		if DirAccess.copy_absolute(from.path_join(f), to.path_join(f)) != OK:
+			return false
+	for sub in d.get_directories():
+		if not _copy_tree(from.path_join(sub), to.path_join(sub)):
+			return false
+	return true
 
 
 ## The ratio of the free area (between the side panels) to the window's height, at

@@ -239,6 +239,16 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
     };
     let r = ui.add(Label::new(RichText::new(&cab).strong().color(colors::HEADING)).wrap());
     named(ui, reg, "AbaQual_Unidade", &r, &cab);
+    if !q.ilegiveis.is_empty() {
+        let t = fx(
+            "aba-qual-ilegiveis",
+            &[
+                ("n", vx(&q.ilegiveis.len())),
+                ("arquivos", sx(q.ilegiveis.join(", "))),
+            ],
+        );
+        nota(ui, reg, "AbaQual_Ilegiveis", &t, colors::WARNING);
+    }
     let cor = |atrasada: bool| {
         if atrasada {
             colors::ERROR

@@ -29,6 +29,30 @@ fn rgb(c: [f32; 3]) -> Color {
     Color::from_rgb(c[0], c[1], c[2])
 }
 
+/// A mirror file that exists must read as one: a file picked by mistake (another JSON, a
+/// file cut short) is refused with what to do, instead of a view that never comes. The
+/// twin rewrites the file every 200 ms, so a file caught half written is read once more
+/// before it is refused. A file that does not exist yet waits for the twin.
+fn legivel(f: Fonte) -> Result<Fonte, String> {
+    let Fonte::Arquivo(p) = &f else {
+        return Ok(f);
+    };
+    if !p.is_file() {
+        return Ok(f);
+    }
+    if f.ler().is_ok() {
+        return Ok(f);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    match f.ler() {
+        Ok(_) => Ok(f),
+        Err(e) => {
+            let nome = p.file_name().map(|n| n.to_string_lossy().into_owned());
+            Err(crate::arquivo_ruim::espelho(&nome.unwrap_or_default(), &e))
+        }
+    }
+}
+
 #[godot_api]
 impl UtsimEspelho {
     /// Começa a ler `fonte` (um arquivo ou `http://endereço:porta`) numa thread própria.
@@ -36,7 +60,7 @@ impl UtsimEspelho {
     /// válido: a leitura fica "aguardando" ou "sem conexão" até ele aparecer.
     #[func]
     fn abrir(&mut self, fonte: GString) -> bool {
-        match Fonte::de(&fonte.to_string()) {
+        match Fonte::de(&fonte.to_string()).and_then(legivel) {
             Ok(f) => {
                 self.leitor = Some(Leitor::abrir(f));
                 self.last_error.clear();
