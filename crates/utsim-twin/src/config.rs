@@ -192,6 +192,12 @@ pub enum Measure {
     /// Count of items sent to rework at the object (for quality; the shadow ignores it).
     #[serde(alias = "Retrabalho")]
     Rework,
+    /// A measured value of a quality characteristic of the part at the object (a
+    /// diameter, a weight), named by the rule's `characteristic`. Each good reading is one
+    /// measured part, for the quality apps' control charts; the shadow ignores it. The
+    /// same name as the family's `utsim-gemeo`, which reads the recording.
+    #[serde(alias = "Caracteristica")]
+    Characteristic,
 }
 
 impl Measure {
@@ -204,6 +210,7 @@ impl Measure {
             Measure::Position => "posição",
             Measure::Scrap => "refugo",
             Measure::Rework => "retrabalho",
+            Measure::Characteristic => "característica",
         }
     }
 
@@ -215,7 +222,7 @@ impl Measure {
         )
     }
 
-    /// Read by the shadow (scrap, rework and positions are not).
+    /// Read by the shadow (scrap, rework, characteristics and positions are not).
     pub fn in_shadow(self) -> bool {
         matches!(
             self,
@@ -342,6 +349,15 @@ pub struct TagMap {
     /// The tag identifies a person: anonymised in the recording.
     #[serde(default, alias = "pessoa")]
     pub person: bool,
+    /// For [`Measure::Characteristic`]: the characteristic measured, with the name of the
+    /// object's quality characteristic in the model and of the control plan line. Without
+    /// it the quality apps name the measurements by the tag.
+    #[serde(
+        default,
+        alias = "caracteristica",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub characteristic: Option<String>,
 }
 
 /// Shadow mode settings.
@@ -489,6 +505,39 @@ impl TagMap {
             (Measure::Position, Some(u)) => length_unit(u).unwrap_or(1.0),
             _ => 1.0,
         }
+    }
+}
+
+/// A characteristic rule names a characteristic of the node, as the model declares them
+/// (`quality.characteristics`) and the control plan lines use them: a name that is not
+/// there would put the measurements on no chart. A node that declares none (its plan lines
+/// are of a station) takes any name.
+fn check_characteristic(
+    at: &str,
+    r: &TagMap,
+    obj: &utsim_model::ObjectDef,
+    errors: &mut Vec<String>,
+) {
+    let nomes: Vec<&str> = obj
+        .quality
+        .as_ref()
+        .map(|q| q.characteristics.iter().map(|c| c.name.as_str()).collect())
+        .unwrap_or_default();
+    if nomes.is_empty() {
+        return;
+    }
+    match r.characteristic.as_deref() {
+        None => errors.push(format!(
+            "{at}: diga qual característica de '{}' o tag mede (characteristic: \"...\"; características do nó: {})",
+            r.object,
+            nomes.join(", ")
+        )),
+        Some(c) if !nomes.contains(&c) => errors.push(format!(
+            "{at}: a característica '{c}' não existe em '{}'; corrija o nome na regra (características do nó: {})",
+            r.object,
+            nomes.join(", ")
+        )),
+        Some(_) => {}
     }
 }
 
@@ -654,6 +703,15 @@ impl TwinConfig {
             if !r.states.is_empty() && r.measure != Measure::State {
                 errors.push(format!("{at}: states só vale para estado"));
             }
+            if r.characteristic.is_some() && r.measure != Measure::Characteristic {
+                errors.push(format!("{at}: characteristic só vale para característica"));
+            }
+            if r.characteristic
+                .as_deref()
+                .is_some_and(|c| c.trim().is_empty())
+            {
+                errors.push(format!("{at}: characteristic vazia"));
+            }
             if let Some(f) = &r.field {
                 if !(f.is_empty() || f.starts_with('/')) {
                     errors.push(format!("{at}: field é um ponteiro JSON e começa com '/'"));
@@ -676,6 +734,9 @@ impl TwinConfig {
                 continue;
             };
             mapped_objects.insert(r.object.as_str());
+            if r.measure == Measure::Characteristic {
+                check_characteristic(&at, r, obj, &mut errors);
+            }
             match (&obj.kind, r.measure) {
                 (ObjectKind::Sink, Measure::Outputs) => errors.push(format!(
                     "{at}: '{}' é uma saída do sistema (Sink) e não tem saídas",

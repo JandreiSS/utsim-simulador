@@ -245,11 +245,12 @@ impl Accumulator {
     /// Applies an event (at its time; events must come in time order).
     pub fn apply(&mut self, e: &Event) {
         self.advance(e.t);
-        if let EventKind::Count { measure, .. } = &e.kind
-            && !measure.in_shadow()
-        {
-            // Scrap and rework counts are for quality, not for the shadow.
-            return;
+        match &e.kind {
+            // Scrap and rework counts and the measurements are for quality, not for the
+            // shadow.
+            EventKind::Count { measure, .. } if !measure.in_shadow() => return,
+            EventKind::Measurement(_) => return,
+            _ => {}
         }
         let t = e.t.max(self.now);
         let ws = self.win_start;
@@ -279,6 +280,8 @@ impl Accumulator {
             EventKind::Content(c) => {
                 tr.obs.conteudo = Some(*c);
             }
+            // Returned above: the measurements never reach the shadow.
+            EventKind::Measurement(_) => {}
             EventKind::State { class, debounce } => {
                 if *debounce > 0.0 {
                     if tr.obs.estado == Some(*class) {

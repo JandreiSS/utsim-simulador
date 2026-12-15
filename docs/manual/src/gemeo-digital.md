@@ -75,7 +75,7 @@ Twin(
 
 Os campos têm nomes em inglês e aceitam os nomes em português (`modelo`, `relogio`,
 `conexoes`, `mapeamento`, `sombra`, `gravacao`, `objeto`, `medida`, `escala`,
-`deslocamento`, `unidade`, `banda_morta`, `atraso_estado`, `estados`, `campo`, `pessoa`,
+`deslocamento`, `unidade`, `banda_morta`, `atraso_estado`, `estados`, `campo`, `pessoa`, `caracteristica`,
 `janela`, `replicacoes`, `retencao_dias`, `anonimizar_pessoas`...).
 
 ### Relógio (`clock`)
@@ -112,11 +112,28 @@ Cada regra liga um tag de uma conexão a uma **medida** de um objeto do modelo:
 | `Position` (`Posicao`) | posição `[x, y, z]`, `{"x":…, "y":…}` ou um eixo por tag (`axis: X`) | só o estado observado |
 | `Scrap` (`Refugo`) | contador de peças refugadas no objeto | só na gravação, para os apps da qualidade |
 | `Rework` (`Retrabalho`) | contador de peças mandadas para retrabalho | só na gravação, para os apps da qualidade |
+| `Characteristic` (`Caracteristica`) | valor medido de uma característica da peça (diâmetro, peso), com `characteristic` | só na gravação, para as cartas de controle |
 
 Refugo e retrabalho não mudam a sombra nem os alertas: ficam na gravação, onde o UTSim
 Qualidade e o UTSim Estatística leem a produção de cada objeto por dia (peças que saíram,
 refugadas e retrabalhadas). São contadores como entradas e saídas (`counter`, `rollover`),
 e duas regras não podem contar o mesmo refugo do mesmo objeto.
+
+Uma regra `Characteristic` (`Caracteristica`) lê um valor medido por peça, e
+`characteristic: "diametro"` (`caracteristica`) diz qual característica ele é: o mesmo nome
+da característica do nó no modelo (`quality.characteristics`) e da linha do plano de
+controle. Cada leitura boa é uma peça medida, mesmo com o valor igual ao da anterior; a
+escala, o deslocamento e `min`/`max` valem como nas outras medidas (um micrômetro que
+manda micrômetros e um plano em milímetros: `scale: 0.001`). A medida fica na gravação, onde
+o UTSim Qualidade a lê nas cartas de controle da linha do plano daquele nó e daquela
+característica; a sombra e os alertas não a usam. Quando o nó declara características no
+modelo, o nome tem de ser um deles (o erro lista os nomes); um nó sem características no
+modelo, cujo plano é de um posto, aceita qualquer nome.
+
+```ron
+(source: "clp", tag: "M1.Diametro", object: "torno", measure: Caracteristica,
+ caracteristica: "diametro", scale: 0.001, min: 24.0, max: 26.0),
+```
 
 Conversão: o valor usado é `bruto × scale × unidade + offset`. `unit` aceita `m`, `cm`,
 `mm` e `km` para posições (convertidas para metros) e `un` para contagens.
