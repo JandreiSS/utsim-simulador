@@ -58,6 +58,29 @@
       "ultimo_sinal": null
     }
   ],
+  "controles": {
+    "agora": "2026-12-01 11:03",
+    "linhas": [
+      {
+        "caracteristica": "diametro",
+        "intervalo_horas": 2.0,
+        "situacao": "Atrasado(60)",
+        "ultimo": "2026-12-01T08:03:00Z"
+      },
+      {
+        "caracteristica": "rugosidade",
+        "intervalo_horas": 8.0,
+        "situacao": "NuncaMedido",
+        "ultimo": null
+      },
+      {
+        "caracteristica": "altura",
+        "intervalo_horas": 4.0,
+        "situacao": "VenceLogo(58)",
+        "ultimo": "2026-12-01T08:01:00Z"
+      }
+    ]
+  },
   "hoje": "2026-12-03",
   "instrumentos": [
     {

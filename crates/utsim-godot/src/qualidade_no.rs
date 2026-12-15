@@ -186,6 +186,114 @@ pub struct AcaoAberta {
     pub quantidade: u32,
 }
 
+/// Minutes before the next control when it becomes "due within the hour" (the app's
+/// `controles::AVISO_MIN`).
+pub const AVISO_MIN: i64 = 60;
+
+/// `AAAA-MM-DDTHH:MM[:SS]Z` (or with a space for the `T`) in minutes since 1970, as the
+/// app's `controles::minutos`; a bare date is its midnight.
+pub fn minutos(quando: &str) -> Option<i64> {
+    let q = quando.trim();
+    let dias = dias_de_data(q.get(..10)?)?;
+    if q.len() == 10 {
+        return Some(dias * 1440);
+    }
+    let h: i64 = q.get(11..13)?.parse().ok()?;
+    let m: i64 = q.get(14..16)?.parse().ok()?;
+    ((0..24).contains(&h) && (0..60).contains(&m)).then_some(dias * 1440 + h * 60 + m)
+}
+
+/// Where the control of a control-plan line with an interval is now (the app's
+/// `controles::Situacao`, same rule: the last launch plus the interval against now).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SituacaoControle {
+    /// Late by so many minutes.
+    Atrasado(i64),
+    /// The line never had a launch.
+    NuncaMedido,
+    /// Due in so many minutes (up to [`AVISO_MIN`]).
+    VenceLogo(i64),
+    /// Due in so many minutes.
+    EmDia(i64),
+}
+
+impl SituacaoControle {
+    /// With the last launch at `ultimo`, every `intervalo_horas` hours, at `agora` (all in
+    /// minutes since 1970).
+    pub fn de(ultimo: Option<i64>, intervalo_horas: f64, agora: i64) -> SituacaoControle {
+        let Some(u) = ultimo else {
+            return SituacaoControle::NuncaMedido;
+        };
+        let falta = u + (intervalo_horas * 60.0).round() as i64 - agora;
+        if falta < 0 {
+            SituacaoControle::Atrasado(-falta)
+        } else if falta <= AVISO_MIN {
+            SituacaoControle::VenceLogo(falta)
+        } else {
+            SituacaoControle::EmDia(falta)
+        }
+    }
+
+    /// Someone has to measure: late or never measured.
+    pub fn pendente(self) -> bool {
+        matches!(
+            self,
+            SituacaoControle::Atrasado(_) | SituacaoControle::NuncaMedido
+        )
+    }
+
+    /// The most urgent first, as the app's Controles screen: late (the oldest first),
+    /// never measured, due soon, on time.
+    fn ordem(self) -> (u8, i64) {
+        match self {
+            SituacaoControle::Atrasado(m) => (0, -m),
+            SituacaoControle::NuncaMedido => (1, 0),
+            SituacaoControle::VenceLogo(m) => (2, m),
+            SituacaoControle::EmDia(m) => (3, m),
+        }
+    }
+}
+
+/// A control-plan line of the node with an interval, and where its control is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ControleNo {
+    pub caracteristica: String,
+    pub intervalo_horas: f64,
+    /// When the last launch was (as recorded).
+    pub ultimo: Option<String>,
+    pub situacao: SituacaoControle,
+}
+
+/// The controls of `linhas` (the ones with an interval) at `agora` (minutes since 1970),
+/// the most urgent first, as the app's `controles::controles`.
+fn controles(linhas: &[LinhaControle], lancamentos: &[Lancamento], agora: i64) -> Vec<ControleNo> {
+    let mut v: Vec<ControleNo> = linhas
+        .iter()
+        .filter_map(|l| {
+            let h = l.intervalo_horas.filter(|h| *h > 0.0)?;
+            let ultimo = lancamentos
+                .iter()
+                .filter(|x| x.linha == l.id && minutos(&x.quando).is_some())
+                .max_by(|a, b| (a.quando.as_str(), a.ordem).cmp(&(b.quando.as_str(), b.ordem)))
+                .map(|x| x.quando.clone());
+            let u = ultimo.as_deref().and_then(minutos);
+            Some(ControleNo {
+                caracteristica: l.caracteristica.clone(),
+                intervalo_horas: h,
+                situacao: SituacaoControle::de(u, h, agora),
+                ultimo,
+            })
+        })
+        .collect();
+    v.sort_by(|a, b| {
+        a.situacao
+            .ordem()
+            .cmp(&b.situacao.ordem())
+            .then(a.caracteristica.cmp(&b.caracteristica))
+    });
+    v
+}
+
 /// What the unit has about the node.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ResumoQualidade {
@@ -203,11 +311,25 @@ pub struct ResumoQualidade {
     pub erro: Option<String>,
     /// Files of the unit that did not read (relative to it): left out of the summary.
     pub ilegiveis: Vec<String>,
+    /// The node's control-plan lines with an interval, the most urgent first.
+    pub controles: Vec<ControleNo>,
     /// The model is in no unit folder.
     pub sem_unidade: bool,
 }
 
 impl ResumoQualidade {
+    /// Controls late, never measured and due within the hour.
+    pub fn controles_contagem(&self) -> (usize, usize, usize) {
+        let conta = |f: &dyn Fn(SituacaoControle) -> bool| {
+            self.controles.iter().filter(|c| f(c.situacao)).count()
+        };
+        (
+            conta(&|x| matches!(x, SituacaoControle::Atrasado(_))),
+            conta(&|x| x == SituacaoControle::NuncaMedido),
+            conta(&|x| matches!(x, SituacaoControle::VenceLogo(_))),
+        )
+    }
+
     pub fn ncs_atrasadas(&self) -> usize {
         self.ncs.iter().filter(|n| n.atrasada).count()
     }
@@ -321,15 +443,19 @@ fn cep_da_linha(
     r
 }
 
-/// What the open unit `u` has about node `no` of the model at `modelo`, on day `hoje`.
+/// What the open unit `u` has about node `no` of the model at `modelo`, at `agora`
+/// (`AAAA-MM-DDTHH:MMZ`; a bare date is its midnight).
 /// `caracteristicas`: the node's measured characteristics in the model.
 pub fn do_no(
     u: &Unidade,
     modelo: &Path,
     no: &str,
     caracteristicas: &[String],
-    hoje: &str,
+    agora: &str,
 ) -> ResumoQualidade {
+    // The deadlines go by the day; the controls by the minute.
+    let hoje = agora.get(..10).unwrap_or(agora);
+    let agora_min = minutos(agora).unwrap_or(0);
     let mut r = ResumoQualidade {
         unidade: nome_da_unidade(u.raiz()),
         ..ResumoQualidade::default()
@@ -388,6 +514,7 @@ pub fn do_no(
         r.cep
             .push(cep_da_linha(l, &todos_postos, &congelados, &lancamentos));
     }
+    r.controles = controles(&n.controle, &lancamentos, agora_min);
     // The instruments of the node's stations, with the latest MSA and its verdict.
     let cadastro: Vec<Instrumento> = u
         .estado()
@@ -424,6 +551,15 @@ pub fn caracteristicas(m: &utsim_model::Model, no: &str) -> Vec<String> {
         .and_then(|o| o.quality.as_ref())
         .map(|q| q.characteristics.iter().map(|c| c.name.clone()).collect())
         .unwrap_or_default()
+}
+
+/// Now as `AAAA-MM-DDTHH:MMZ` (UTC, from the system clock, as the launches are recorded).
+pub fn agora() -> String {
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let (d, r) = (s.div_euclid(86_400), s.rem_euclid(86_400));
+    format!("{}T{:02}:{:02}Z", data_de_dias(d), r / 3600, r % 3600 / 60)
 }
 
 /// Today as `AAAA-MM-DD` (UTC, from the system clock).
@@ -495,6 +631,8 @@ pub struct Leitor {
     modelo: Option<PathBuf>,
     erro: Option<String>,
     lida: Option<Instant>,
+    /// The minute of the last summary: a control gets late with no new operation.
+    minuto: Option<i64>,
 }
 
 impl Leitor {
@@ -517,7 +655,8 @@ impl Leitor {
     }
 
     /// True when the summary must be made again: the model moved (saved elsewhere, another
-    /// file), or [`RELER`] passed and the unit has new operations.
+    /// file), or [`RELER`] passed and the unit has new operations or the minute changed
+    /// (the controls count by the minute).
     pub fn atualizar(&mut self, modelo: Option<&Path>) -> bool {
         if modelo.is_some() && modelo != self.modelo.as_deref() {
             return true;
@@ -526,8 +665,9 @@ impl Leitor {
             return false;
         }
         self.lida = Some(Instant::now());
+        let outro_minuto = self.aberta.is_some() && self.minuto != minutos(&agora());
         match self.aberta.as_mut().map(Unidade::atualizar) {
-            Some(Ok(n)) => n > 0,
+            Some(Ok(n)) => n > 0 || outro_minuto,
             Some(Err(e)) => {
                 self.erro = Some(e.0);
                 true
@@ -545,6 +685,8 @@ impl Leitor {
     ) -> Option<ResumoQualidade> {
         let modelo = modelo?;
         self.ligar(modelo);
+        let agora = agora();
+        self.minuto = minutos(&agora);
         Some(match (&self.aberta, &self.erro) {
             (_, Some(e)) => ResumoQualidade {
                 erro: Some(e.clone()),
@@ -552,7 +694,7 @@ impl Leitor {
             },
             (Some(u), None) => ResumoQualidade {
                 ilegiveis: ilegiveis(u),
-                ..do_no(u, modelo, no, caracteristicas, &hoje())
+                ..do_no(u, modelo, no, caracteristicas, &agora)
             },
             (None, None) => ResumoQualidade {
                 sem_unidade: true,
@@ -737,6 +879,68 @@ mod tests {
             "2026-12-03",
         );
         assert!(r.postos.is_empty());
+    }
+
+    #[test]
+    fn the_controls_of_the_node_are_the_apps_controls_screen() {
+        let raiz = fixture();
+        let esperado: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(raiz.join("esperado.json")).unwrap())
+                .unwrap();
+        let u = Unidade::abrir(&raiz, "teste").unwrap();
+        let agora = esperado["controles"]["agora"].as_str().unwrap();
+        let r = do_no(&u, &raiz.join("modelos/linha.ron"), "maquina", &[], agora);
+        let lidos: Vec<serde_json::Value> = r
+            .controles
+            .iter()
+            .map(|c| {
+                serde_json::json!({
+                    "caracteristica": c.caracteristica,
+                    "intervalo_horas": c.intervalo_horas,
+                    "ultimo": c.ultimo,
+                    "situacao": format!("{:?}", c.situacao),
+                })
+            })
+            .collect();
+        assert_eq!(
+            serde_json::Value::Array(lidos),
+            esperado["controles"]["linhas"]
+        );
+        // Late, never measured and due within the hour; the line without an interval is
+        // not a control.
+        assert_eq!(r.controles_contagem(), (1, 1, 1));
+        assert!(r.controles.iter().all(|c| c.caracteristica != "largura"));
+    }
+
+    #[test]
+    fn a_control_is_late_after_its_interval_as_in_the_app() {
+        use SituacaoControle::*;
+        let t = |s: &str| minutos(s).unwrap();
+        let u = Some(t("2026-12-03T08:00:00Z"));
+        assert_eq!(
+            SituacaoControle::de(u, 2.0, t("2026-12-03 08:59")),
+            EmDia(61)
+        );
+        assert_eq!(
+            SituacaoControle::de(u, 2.0, t("2026-12-03 09:30")),
+            VenceLogo(30)
+        );
+        assert_eq!(
+            SituacaoControle::de(u, 2.0, t("2026-12-03 10:00")),
+            VenceLogo(0)
+        );
+        assert_eq!(
+            SituacaoControle::de(u, 2.0, t("2026-12-03 10:01")),
+            Atrasado(1)
+        );
+        assert_eq!(
+            SituacaoControle::de(u, 2.0, t("2026-12-03 08:30")),
+            EmDia(90)
+        );
+        assert_eq!(SituacaoControle::de(None, 2.0, 0), NuncaMedido);
+        assert!(Atrasado(1).pendente() && NuncaMedido.pendente() && !VenceLogo(5).pendente());
+        assert_eq!(minutos("2026-12-03"), Some(t("2026-12-03 00:00")));
+        assert_eq!(minutos("2026-12-03T25:00Z"), None);
     }
 
     /// A copy of the fixture unit in a temporary folder.

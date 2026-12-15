@@ -1,0 +1,23 @@
+{
+  "id": "ae5b074237e158a2",
+  "autor": "qualidade",
+  "instante_ms": 1797335559776,
+  "seq": 24,
+  "colecao": "cep_medicoes",
+  "registro": "92d0d7c26946d442",
+  "acao": {
+    "Gravar": {
+      "autor": "qualidade",
+      "caracteristica": "etiqueta",
+      "id": "92d0d7c26946d442",
+      "linha": "l4",
+      "objeto": "maquina",
+      "ordem": 1,
+      "quando": "2026-12-15T11:52:39Z",
+      "valores": [
+        1.0,
+        3.0
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "3b9ca4b82f85d6ac",
+  "autor": "qualidade",
+  "instante_ms": 1797335559729,
+  "seq": 12,
+  "colecao": "plano_controle",
+  "registro": "l1",
+  "acao": {
+    "Gravar": {
+      "alvo": null,
+      "caracteristica": "diametro",
+      "carta": "imr",
+      "frequencia": "a cada 2 h",
+      "id": "l1",
+      "intervalo_horas": 2.0,
+      "lie": null,
+      "linha_fmea": "",
+      "lse": null,
+      "metodo": "",
+      "msa_aprovado": null,
+      "objeto_modelo": null,
+      "posto": "p1",
+      "reacao": "parar e medir 5",
+      "sigma_medicao": null,
+      "tamanho_amostra": 1,
+      "unidade": "mm"
+    }
+  }
+}

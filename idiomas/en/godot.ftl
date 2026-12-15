@@ -2101,6 +2101,16 @@ aba-qual-regra-n1 = 1 point beyond 3σ
 aba-qual-regra-n5 = 2 of 3 beyond 2σ
 aba-qual-regra-n6 = 4 of 5 beyond 1σ
 aba-qual-regra-we4 = 8 in a row on one side
+aba-qual-ctrl = Controls: { $n } with an interval, { $atrasados } late, { $nunca } never measured
+aba-qual-ctrl-linha = { $c }, every { $h } h: { $situacao }
+aba-qual-ctrl-ultimo = last launch { $quando } (UTC)
+aba-qual-ctrl-min = { $m } min
+aba-qual-ctrl-h-min = { $h } h { $m } min
+aba-qual-ctrl-d-h = { $d } d { $h } h
+aba-qual-ctrl-atrasado = late by { $t }
+aba-qual-ctrl-nunca = never measured
+aba-qual-ctrl-vence = due in { $t }
+aba-qual-ctrl-em-dia = on time (due in { $t })
 aba-qual-inst-nenhum = No instrument registered at this node's stations.
 aba-qual-inst = Instruments: { $n } at the node{ $vencidos ->
     [0] {""}

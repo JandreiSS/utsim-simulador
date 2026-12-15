@@ -2101,6 +2101,16 @@ aba-qual-regra-n1 = 1 ponto além de 3σ
 aba-qual-regra-n5 = 2 de 3 além de 2σ
 aba-qual-regra-n6 = 4 de 5 além de 1σ
 aba-qual-regra-we4 = 8 seguidos do mesmo lado
+aba-qual-ctrl = Controles: { $n } com intervalo, { $atrasados } atrasado(s), { $nunca } nunca medido(s)
+aba-qual-ctrl-linha = { $c }, a cada { $h } h: { $situacao }
+aba-qual-ctrl-ultimo = último lançamento { $quando } (UTC)
+aba-qual-ctrl-min = { $m } min
+aba-qual-ctrl-h-min = { $h } h { $m } min
+aba-qual-ctrl-d-h = { $d } d { $h } h
+aba-qual-ctrl-atrasado = atrasado há { $t }
+aba-qual-ctrl-nunca = nunca medido
+aba-qual-ctrl-vence = vence em { $t }
+aba-qual-ctrl-em-dia = em dia (vence em { $t })
 aba-qual-inst-nenhum = Nenhum instrumento cadastrado nos postos deste nó.
 aba-qual-inst = Instrumentos: { $n } no nó{ $vencidos ->
     [0] {""}

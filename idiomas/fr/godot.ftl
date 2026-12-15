@@ -2104,6 +2104,16 @@ aba-qual-regra-n1 = 1 point au-delà de 3σ
 aba-qual-regra-n5 = 2 sur 3 au-delà de 2σ
 aba-qual-regra-n6 = 4 sur 5 au-delà de 1σ
 aba-qual-regra-we4 = 8 de suite du même côté
+aba-qual-ctrl = Contrôles : { $n } avec intervalle, { $atrasados } en retard, { $nunca } jamais mesuré(s)
+aba-qual-ctrl-linha = { $c }, toutes les { $h } h : { $situacao }
+aba-qual-ctrl-ultimo = dernière saisie { $quando } (UTC)
+aba-qual-ctrl-min = { $m } min
+aba-qual-ctrl-h-min = { $h } h { $m } min
+aba-qual-ctrl-d-h = { $d } j { $h } h
+aba-qual-ctrl-atrasado = en retard de { $t }
+aba-qual-ctrl-nunca = jamais mesuré
+aba-qual-ctrl-vence = échéance dans { $t }
+aba-qual-ctrl-em-dia = à jour (échéance dans { $t })
 aba-qual-inst-nenhum = Aucun instrument enregistré aux postes de ce nœud.
 aba-qual-inst = Instruments : { $n } au nœud{ $vencidos ->
     [0] {""}

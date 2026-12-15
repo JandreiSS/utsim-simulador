@@ -1,0 +1,28 @@
+{
+  "id": "e21ad60942bb400a",
+  "autor": "qualidade",
+  "instante_ms": 1797335559709,
+  "seq": 5,
+  "colecao": "nao_conformidades",
+  "registro": "nc2",
+  "acao": {
+    "Gravar": {
+      "autor": "",
+      "caracteristica": "",
+      "custo": 0.0,
+      "data": "2026-11-28",
+      "defeito": "diâmetro fora",
+      "descricao": "",
+      "disposicao": "retrabalho",
+      "encerrada": false,
+      "id": "nc2",
+      "objeto": "maquina",
+      "oito_d": "d2",
+      "operador": "Bruno",
+      "origem": "interna",
+      "posto": "",
+      "prazo": "2099-01-10",
+      "quantidade": 3
+    }
+  }
+}

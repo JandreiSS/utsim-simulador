@@ -340,6 +340,28 @@ fn resumo_qualidade(ui: &mut Ui, reg: &mut Registry, q: &crate::qualidade_no::Re
             nota(ui, reg, &format!("AbaQual_Cep_{k}"), &t, cor);
         });
     }
+    // The controls of the plan lines with an interval: the last launch and whether it is
+    // late, as the app's Controles screen (most urgent first).
+    if !q.controles.is_empty() {
+        let (atrasados, nunca, _) = q.controles_contagem();
+        let t = fx(
+            "aba-qual-ctrl",
+            &[
+                ("n", vx(&q.controles.len())),
+                ("atrasados", vx(&atrasados)),
+                ("nunca", vx(&nunca)),
+            ],
+        );
+        nota(ui, reg, "AbaQual_Ctrl", &t, colors::TEXT_STRONG);
+        for (k, c) in q.controles.iter().take(MAX_LINHAS).enumerate() {
+            let (t, cor) = controle_texto(c);
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(14.0);
+                nota(ui, reg, &format!("AbaQual_Ctrl_{k}"), &t, cor);
+            });
+        }
+        mais(ui, q.controles.len());
+    }
     // Measuring instruments of the node's stations: calibration and MSA due dates, and the
     // verdict of the latest MSA.
     let t = if q.instrumentos.is_empty() {
@@ -407,6 +429,61 @@ fn instrumento_texto(i: &crate::qualidade_no::InstrumentoNo) -> (String, egui::C
         colors::TEXT
     };
     (format!("{}: {cal} · {msa}", i.codigo), cor)
+}
+
+/// A duration in minutes, to read: "45 min", "3 h 10 min", "2 d 4 h" (as the app).
+fn duracao(min: i64) -> String {
+    let m = min.max(0);
+    if m < 60 {
+        fx("aba-qual-ctrl-min", &[("m", vx(&m))])
+    } else if m < 1440 {
+        fx(
+            "aba-qual-ctrl-h-min",
+            &[("h", vx(&(m / 60))), ("m", vx(&(m % 60)))],
+        )
+    } else {
+        fx(
+            "aba-qual-ctrl-d-h",
+            &[("d", vx(&(m / 1440))), ("h", vx(&(m % 1440 / 60)))],
+        )
+    }
+}
+
+/// One control: the characteristic, its interval, where it is and the last launch (UTC,
+/// as recorded), red when someone has to measure and amber when it is due within the hour.
+fn controle_texto(c: &crate::qualidade_no::ControleNo) -> (String, egui::Color32) {
+    use crate::qualidade_no::SituacaoControle as S;
+    let (situacao, cor) = match c.situacao {
+        S::Atrasado(m) => (
+            fx("aba-qual-ctrl-atrasado", &[("t", sx(duracao(m)))]),
+            colors::ERROR,
+        ),
+        S::NuncaMedido => (tx("aba-qual-ctrl-nunca").to_owned(), colors::ERROR),
+        S::VenceLogo(m) => (
+            fx("aba-qual-ctrl-vence", &[("t", sx(duracao(m)))]),
+            colors::WARNING,
+        ),
+        S::EmDia(m) => (
+            fx("aba-qual-ctrl-em-dia", &[("t", sx(duracao(m)))]),
+            colors::TEXT,
+        ),
+    };
+    let mut t = fx(
+        "aba-qual-ctrl-linha",
+        &[
+            ("c", sx(c.caracteristica.clone())),
+            ("h", vx(&c.intervalo_horas)),
+            ("situacao", sx(situacao)),
+        ],
+    );
+    if let Some(u) = &c.ultimo {
+        let quando: String = u.replace('T', " ").chars().take(16).collect();
+        t = format!(
+            "{t} · {}",
+            fx("aba-qual-ctrl-ultimo", &[("quando", sx(quando))])
+        );
+    }
+    (t, cor)
 }
 
 /// One characteristic's line: the last signal (subgroup, day, rule and panel), no signal in
