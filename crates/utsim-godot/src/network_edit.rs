@@ -28,8 +28,10 @@ pub struct EdgeRow {
     pub two_way: bool,
     /// Vehicles at the same time (AGV traffic control); `None`: no limit.
     pub capacity: Option<usize>,
-    /// Straight length between the nodes, metres.
+    /// Length along the edge, metres.
     pub length: f64,
+    /// The line of the edge, with its curves (the two nodes when straight).
+    pub line: Vec<[f64; 3]>,
 }
 
 impl EdgeRow {
@@ -61,6 +63,7 @@ pub fn edges(model: &Model) -> Vec<EdgeRow> {
                 two_way: e.two_way,
                 capacity: e.capacity,
                 length: edge_length(net, &e.from, &e.to).unwrap_or(0.0),
+                line: net.edge_line(e).unwrap_or_default(),
             })
             .collect()
     })
@@ -113,6 +116,7 @@ impl Editor {
                     to: name.clone(),
                     two_way,
                     capacity: None,
+                    via: Vec::new(),
                 }),
             ]),
             None => node,
@@ -170,6 +174,7 @@ impl Editor {
             to: to.to_string(),
             two_way,
             capacity: None,
+            via: Vec::new(),
         }))
     }
 
@@ -191,10 +196,9 @@ impl Editor {
         })
     }
 
-    /// Turns a one-way edge around (`to -> from`).
+    /// Turns a one-way edge around (`to -> from`), along the same line.
     pub fn reverse_edge(&mut self, from: &str, to: &str) -> Result<(), String> {
-        let mut edge = self.edge(from, to)?;
-        std::mem::swap(&mut edge.from, &mut edge.to);
+        let edge = self.edge(from, to)?.reversed();
         self.apply(Command::SetEdge {
             from: from.to_string(),
             to: to.to_string(),

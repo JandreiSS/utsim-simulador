@@ -773,6 +773,8 @@ impl UtsimDocument {
             put(&mut d, "capacity", e.capacity.unwrap_or(0) as i64);
             put(&mut d, "controlled", e.controlled());
             put(&mut d, "length", e.length);
+            let line: PackedVector3Array = e.line.iter().map(|p| to_godot(*p)).collect();
+            put(&mut d, "line", line);
             edges.push(&d.to_variant());
         }
         let mut d = VarDictionary::new();

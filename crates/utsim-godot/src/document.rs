@@ -168,14 +168,15 @@ pub fn library_label(id: &str, label: &str) -> String {
         crate::path_edit::BELT_SIMPLE => "godot-gd-esteira-desenhada",
         crate::path_edit::BELT_CHANNELED => "godot-gd-esteira-com-canaletas",
         crate::path_edit::FLOOR_PATH => "godot-gd-caminho-no-piso",
+        crate::path_edit::VIA => "godot-gd-via-de-empilhadeira",
         _ => return utsim_edit::texto::rotulo_de(id, label).to_owned(),
     };
     tx(key).to_owned()
 }
 
-/// As três ferramentas de desenho por nós ([`crate::path_edit`]): não se colocam com um
+/// As quatro ferramentas de desenho por nós ([`crate::path_edit`]): não se colocam com um
 /// clique, armam a ferramenta "trajeto" (cada clique põe um nó).
-fn path_tools() -> [PaletteEntry; 3] {
+fn path_tools() -> [PaletteEntry; 4] {
     let belt = |id, label, name_base| PaletteEntry {
         id,
         kind: "Conveyor",
@@ -200,6 +201,7 @@ fn path_tools() -> [PaletteEntry; 3] {
             "Corredor desenhado",
             "caminho",
         ),
+        belt(crate::path_edit::VIA, "Via de empilhadeira", "via"),
     ]
 }
 
@@ -1331,7 +1333,7 @@ mod tests {
             .into_iter()
             .filter(|e| crate::path_edit::tool_of(e.id).is_some())
             .collect();
-        assert_eq!(tools.len(), 3);
+        assert_eq!(tools.len(), 4);
         definir_nesta_thread(Some(Idioma::PtBr));
         for e in &tools {
             assert_eq!(library_label(e.id, e.label), e.label);

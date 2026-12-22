@@ -841,21 +841,24 @@ pub fn draw_network(gizmos: &mut Gizmos, network: &NetworkView) {
     let controlled = Color::srgb(1.0, 0.30, 0.25);
     let lift = Vec3::Y * 0.03;
     for seg in &network.segments {
-        let (a, b) = (Vec3::from(seg.a) + lift, Vec3::from(seg.b) + lift);
+        let line: Vec<Vec3> = seg.line.iter().map(|p| Vec3::from(*p) + lift).collect();
         let color = if seg.capacity.is_some() {
             controlled
         } else {
             color
         };
-        if seg.two_way {
-            gizmos.line(a, b, color);
-        } else {
-            gizmos.arrow(a, b, color).with_tip_length(0.4);
-        }
-        if seg.capacity.is_some() {
-            let side = (b - a).cross(Vec3::Y).normalize_or_zero() * 0.12;
-            gizmos.line(a + side, b + side, color);
-            gizmos.line(a - side, b - side, color);
+        for (k, w) in line.windows(2).enumerate() {
+            let (a, b) = (w[0], w[1]);
+            if seg.two_way || k + 2 < line.len() {
+                gizmos.line(a, b, color);
+            } else {
+                gizmos.arrow(a, b, color).with_tip_length(0.4);
+            }
+            if seg.capacity.is_some() {
+                let side = (b - a).cross(Vec3::Y).normalize_or_zero() * 0.12;
+                gizmos.line(a + side, b + side, color);
+                gizmos.line(a - side, b - side, color);
+            }
         }
     }
     for n in &network.nodes {

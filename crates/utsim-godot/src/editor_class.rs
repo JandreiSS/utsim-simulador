@@ -318,7 +318,7 @@ impl UtsimEditor {
         self.ed.set_zones(list);
     }
 
-    /// The path network: `nodes` ({name, position}) and `edges` ({from, to}).
+    /// The path network: `nodes` ({name, position}) and `edges` ({from, to, line}).
     #[func]
     fn set_network(&mut self, nodes: VarArray, edges: VarArray) {
         let dicts = |a: &VarArray| -> Vec<VarDictionary> {
@@ -336,10 +336,16 @@ impl UtsimEditor {
                 (s(d, "name"), at)
             })
             .collect();
-        let edges = dicts(&edges)
+        let edges = dicts(&edges);
+        self.ed.net_lines = edges
             .iter()
-            .map(|d| (s(d, "from"), s(d, "to")))
+            .map(|d| {
+                d.get("line")
+                    .and_then(|v| v.try_to::<PackedVector3Array>().ok())
+                    .map_or_else(Vec::new, |l| l.as_slice().iter().map(|p| v3(*p)).collect())
+            })
             .collect();
+        let edges = edges.iter().map(|d| (s(d, "from"), s(d, "to"))).collect();
         self.ed.set_network(nodes, edges);
     }
 

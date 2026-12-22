@@ -81,55 +81,75 @@ fn paths(model: &Model) -> VarArray {
         .aisles
         .iter()
         .filter(|a| a.problem().is_none())
-        .map(|a| {
-            let mut d = VarDictionary::new();
-            let nodes: Vec<[f64; 3]> = a.nodes().iter().map(|n| n.at).collect();
-            let center = a.centerline();
-            put(&mut d, "name", GString::from(a.name.as_str()));
-            put(&mut d, "path", true);
-            put(
-                &mut d,
-                "kind",
-                GString::from(crate::aisle_edit::kind_name(a.kind)),
-            );
-            put(&mut d, "nodes", line(&nodes));
-            put(
-                &mut d,
-                "radii",
-                floats(
-                    &a.nodes()
-                        .iter()
-                        .map(|n| n.radius.unwrap_or(0.0))
-                        .collect::<Vec<_>>(),
-                ),
-            );
-            put(&mut d, "line", line(&center));
-            put(&mut d, "width", a.width);
-            put(&mut d, "stair", a.stair);
-            put(&mut d, "length", a.length());
-            let worst = utsim_nav::path3d::degrees(utsim_nav::path3d::max_grade(&center));
-            let limit = pe::max_slope(pe::FLOOR_PATH);
-            put(&mut d, "max_degrees", worst);
-            put(&mut d, "limit", limit);
-            put(&mut d, "too_steep", worst > limit + 1e-9);
-            let tight = pe::tight_corners(&a.nodes(), pe::PATH_MIN_RADIUS);
-            put(
-                &mut d,
-                "tight",
-                tight
-                    .iter()
-                    .map(|t| t.0 as i32)
-                    .collect::<PackedInt32Array>(),
-            );
-            put(
-                &mut d,
-                "tight_radii",
-                tight.iter().map(|t| t.1).collect::<PackedFloat64Array>(),
-            );
-            put(&mut d, "min_radius", pe::PATH_MIN_RADIUS);
+        .map(|a| path_dict(a, pe::FLOOR_PATH).to_variant())
+        .collect()
+}
+
+/// As vias da rede como as linhas de [`paths`], com `via`, `from`, `to`, `two_way` e
+/// `capacity` (0: sem limite).
+fn vias(model: &Model) -> VarArray {
+    crate::via_edit::vias(model)
+        .iter()
+        .filter(|(_, a)| a.problem().is_none())
+        .map(|(e, a)| {
+            let mut d = path_dict(a, pe::VIA);
+            put(&mut d, "via", true);
+            put(&mut d, "from", GString::from(e.from.as_str()));
+            put(&mut d, "to", GString::from(e.to.as_str()));
+            put(&mut d, "two_way", e.two_way);
+            put(&mut d, "capacity", e.capacity.unwrap_or(0) as i64);
             d.to_variant()
         })
         .collect()
+}
+
+fn path_dict(a: &utsim_model::Aisle, tool: &str) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    let nodes: Vec<[f64; 3]> = a.nodes().iter().map(|n| n.at).collect();
+    let center = a.centerline();
+    put(&mut d, "name", GString::from(a.name.as_str()));
+    put(&mut d, "path", true);
+    put(
+        &mut d,
+        "kind",
+        GString::from(crate::aisle_edit::kind_name(a.kind)),
+    );
+    put(&mut d, "nodes", line(&nodes));
+    put(
+        &mut d,
+        "radii",
+        floats(
+            &a.nodes()
+                .iter()
+                .map(|n| n.radius.unwrap_or(0.0))
+                .collect::<Vec<_>>(),
+        ),
+    );
+    put(&mut d, "line", line(&center));
+    put(&mut d, "width", a.width);
+    put(&mut d, "stair", a.stair);
+    put(&mut d, "length", a.length());
+    let worst = utsim_nav::path3d::degrees(utsim_nav::path3d::max_grade(&center));
+    let limit = pe::max_slope(tool);
+    put(&mut d, "max_degrees", worst);
+    put(&mut d, "limit", limit);
+    put(&mut d, "too_steep", worst > limit + 1e-9);
+    let tight = pe::tight_corners(&a.nodes(), pe::min_radius(tool));
+    put(
+        &mut d,
+        "tight",
+        tight
+            .iter()
+            .map(|t| t.0 as i32)
+            .collect::<PackedInt32Array>(),
+    );
+    put(
+        &mut d,
+        "tight_radii",
+        tight.iter().map(|t| t.1).collect::<PackedFloat64Array>(),
+    );
+    put(&mut d, "min_radius", pe::min_radius(tool));
+    d
 }
 
 fn hit(v: Option<(String, usize, bool)>) -> VarDictionary {
@@ -206,7 +226,7 @@ impl UtsimTrajetos {
         GString::from(self.last_error.as_str())
     }
 
-    /// Os ids da biblioteca das três ferramentas.
+    /// Os ids da biblioteca das quatro ferramentas.
     #[func]
     fn ferramentas() -> PackedStringArray {
         pe::IDS.iter().map(|s| GString::from(*s)).collect()
@@ -292,7 +312,7 @@ impl UtsimTrajetos {
     fn rascunho(
         points: PackedVector3Array,
         radii: PackedFloat64Array,
-        path: bool,
+        tool: GString,
     ) -> VarDictionary {
         let p = pts(&points);
         let r = radii.as_slice().to_vec();
@@ -307,7 +327,7 @@ impl UtsimTrajetos {
         let mut d = VarDictionary::new();
         put(&mut d, "line", line(&utsim_model::trajeto::sample(&nodes)));
         put(&mut d, "length", pe::draft_length(&p, &r));
-        let tight = pe::tight_corners(&nodes, pe::min_radius(path));
+        let tight = pe::tight_corners(&nodes, pe::min_radius(&tool.to_string()));
         put(
             &mut d,
             "tight",
@@ -324,10 +344,10 @@ impl UtsimTrajetos {
         d
     }
 
-    /// O raio mínimo de curva (m) de um caminho (`path`) ou de uma esteira.
+    /// O raio mínimo de curva (m) da ferramenta.
     #[func]
-    fn raio_minimo(path: bool) -> f64 {
-        pe::min_radius(path)
+    fn raio_minimo(tool: GString) -> f64 {
+        pe::min_radius(&tool.to_string())
     }
 
     /// Arredonda as quinas do trajeto (o maior raio que cabe em cada nó do meio, até
@@ -351,10 +371,63 @@ impl UtsimTrajetos {
         .unwrap_or_default()
     }
 
-    /// Os caminhos no piso (corredores) com as alturas e as curvas.
+    /// Os caminhos no piso (corredores) com as alturas e as curvas, e depois as vias da rede
+    /// (com `via` = true).
     #[func]
     fn caminhos(&self) -> VarArray {
-        self.model(paths).unwrap_or_default()
+        self.model(|m| {
+            let mut all = paths(m);
+            all.extend_array(&vias(m));
+            all
+        })
+        .unwrap_or_default()
+    }
+
+    /// Via de empilhadeira nova (um trecho da rede); devolve o nome ou "".
+    #[func]
+    fn nova_via(
+        &mut self,
+        points: PackedVector3Array,
+        radii: PackedFloat64Array,
+        two_way: bool,
+    ) -> GString {
+        let (p, r) = (pts(&points), radii.as_slice().to_vec());
+        self.edit(|e| e.add_via(&p, &r, two_way))
+            .map(|n| GString::from(n.as_str()))
+            .unwrap_or_default()
+    }
+
+    /// O sentido e a capacidade (0: sem limite) da via.
+    #[func]
+    fn por_via(&mut self, name: GString, two_way: bool, capacity: i64) -> bool {
+        let n = name.to_string();
+        self.edit(|e| e.set_via(&n, two_way, capacity.max(0) as usize))
+            .is_some()
+    }
+
+    /// Vira a via ao contrário; devolve o nome novo dela ("" se não deu).
+    #[func]
+    fn inverter_via(&mut self, name: GString) -> GString {
+        let n = name.to_string();
+        self.edit(|e| e.reverse_via(&n))
+            .map(|s| GString::from(s.as_str()))
+            .unwrap_or_default()
+    }
+
+    /// O nó do meio `index` da via vira nó da rede; devolve o nome da segunda parte.
+    #[func]
+    fn dividir_via(&mut self, name: GString, index: i64) -> GString {
+        let n = name.to_string();
+        self.edit(|e| e.split_via(&n, index.max(0) as usize))
+            .map(|s| GString::from(s.as_str()))
+            .unwrap_or_default()
+    }
+
+    /// Apaga a via (e os nós da rede das pontas em que nenhuma outra chega).
+    #[func]
+    fn apagar_via(&mut self, name: GString) -> bool {
+        let n = name.to_string();
+        self.edit(|e| e.remove_via(&n)).is_some()
     }
 
     /// As esteiras desenhadas de uma reprodução (a cena), com o índice do bloco:
@@ -756,7 +829,8 @@ impl UtsimTrajetos {
             .unwrap_or_default()
     }
 
-    /// Junta `name` com o trajeto que o continua; devolve o nome do que sumiu ("": não juntou).
+    /// Junta `name` com o trajeto que o continua; devolve o nome do que sumiu, ou o da via
+    /// única, nas vias ("": não juntou).
     #[func]
     fn juntar(&mut self, name: GString, path: bool) -> GString {
         let n = name.to_string();

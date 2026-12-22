@@ -725,6 +725,8 @@ pub struct Editor3d {
     /// from, the node or edge selected, and the node being dragged.
     pub net_nodes: Vec<(String, V3)>,
     pub net_edges: Vec<(String, String)>,
+    /// The line of each edge, with its curves (missing or short: straight).
+    pub net_lines: Vec<Vec<V3>>,
     pub armed: String,
     pub net_node: String,
     pub net_edge: Option<(String, String)>,
@@ -2160,17 +2162,27 @@ impl Editor3d {
     pub fn net_edge_at(&self, p: V2) -> Option<(String, String)> {
         let mut best = 9.0;
         let mut hit = None;
-        for (a, b) in &self.net_edges {
+        for (k, (a, b)) in self.net_edges.iter().enumerate() {
             let (Some(wa), Some(wb)) = (self.net_position(a), self.net_position(b)) else {
                 continue;
             };
-            let (Some(sa), Some(sb)) = (self.camera.project(wa), self.camera.project(wb)) else {
-                continue;
-            };
-            let d = segment_distance(p, sa, sb);
-            if d <= best {
-                best = d;
-                hit = Some((a.clone(), b.clone()));
+            // The curve between the two ends, which may be on the move.
+            let line = self.net_lines.get(k).map_or(&[][..], Vec::as_slice);
+            let inner = line.get(1..line.len().max(2) - 1).unwrap_or(&[]);
+            let points: Vec<Option<V2>> = std::iter::once(&wa)
+                .chain(inner)
+                .chain(std::iter::once(&wb))
+                .map(|w| self.camera.project(*w))
+                .collect();
+            for w in points.windows(2) {
+                let (Some(sa), Some(sb)) = (w[0], w[1]) else {
+                    continue;
+                };
+                let d = segment_distance(p, sa, sb);
+                if d <= best {
+                    best = d;
+                    hit = Some((a.clone(), b.clone()));
+                }
             }
         }
         hit

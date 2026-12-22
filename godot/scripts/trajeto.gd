@@ -1,6 +1,6 @@
 ## Belts and floor paths drawn by nodes in Editar, the way roads are laid out in a
-## city-builder: the "Esteira desenhada", "Esteira com canaletas" and "Corredor desenhado"
-## entries of the library arm the "trajeto" tool. Every edit goes through `UtsimTrajetos`
+## city-builder: the "Esteira desenhada", "Esteira com canaletas", "Corredor desenhado" and
+## "Via de empilhadeira" entries of the library arm the "trajeto" tool. Every edit goes through `UtsimTrajetos`
 ## (`path_godot.rs`, `path_edit.rs`) as a command with undo; the 3D look of the belts and
 ## ramps is the scene's (`trajeto_malha.gd`).
 ##
@@ -22,6 +22,8 @@
 ##   (snapping as when drawing), drag the top of its post to raise or lower it;
 ## - arrows move the selected nodes one grid step (Shift: 1 cm), PageUp / PageDown raise
 ##   or lower them (10 cm; Shift: 1 cm), [ and ] change the radius; Del removes them;
+## - a "Via de empilhadeira" is an edge of the path network (the Rede tool shows it too):
+##   its ends are nodes of the network, the nodes between them only shape it;
 ## - the right panel takes exact X, Y and height, the radius, the type, the drive, the
 ##   width, and levels the selection or puts it at a constant slope.
 class_name EditorTrajetos
@@ -30,7 +32,8 @@ extends Node
 const BELT_SIMPLE := "EsteiraDesenhada"
 const BELT_CHANNELED := "EsteiraCanaletas"
 const FLOOR_PATH := "CaminhoPiso"
-const IDS := [BELT_SIMPLE, BELT_CHANNELED, FLOOR_PATH]
+const VIA := "ViaEmpilhadeira"
+const IDS := [BELT_SIMPLE, BELT_CHANNELED, FLOOR_PATH, VIA]
 const BELT_HEIGHT := 0.8
 const PICK_PIXELS := 12.0
 const DRAG_PIXELS := 4.0
@@ -77,6 +80,8 @@ var new_radius := 0.0
 ## The route tool used last: the Trajeto button and T arm it again.
 var last_id := BELT_SIMPLE
 var path_width := 1.2
+## New forklift ways are two-way.
+var via_two_way := true
 ## Distance (m) of a parallel route; positive is to the left of the way.
 var parallel_dist := 1.0
 ## Fixed slope while drawing: the next node's height follows from its distance in plan.
@@ -151,7 +156,12 @@ static func is_route_tool(id: String) -> bool:
 
 
 func is_path() -> bool:
-	return mode == FLOOR_PATH
+	return mode in [FLOOR_PATH, VIA]
+
+
+## The route selected is a forklift way (an edge of the path network).
+func _sel_via() -> bool:
+	return sel_path and bool(_route(sel_name, true).get("via", false))
 
 
 ## Arms the tool for library entry `id`.
@@ -161,7 +171,7 @@ func start(id: String) -> void:
 	_clear_drawing()
 	draw_z = 0.0 if is_path() else BELT_HEIGHT
 	# Smooth curves by default: the drawing radius starts at the type's minimum.
-	new_radius = tr.raio_minimo(is_path())
+	new_radius = tr.raio_minimo(mode)
 	sync()
 	main.set_status(main.T("godot-gd-trajeto-clique_no_chao_para_por", [_label(mode)]))
 
@@ -178,7 +188,7 @@ func sync() -> void:
 	for b in belts:
 		_measure(b, true)
 	for c in paths:
-		_measure(c, false)
+		_measure(c, bool(c.get("via", false)) and not bool(c["two_way"]))
 	var r := _route(sel_name, sel_path)
 	if r.is_empty():
 		_select("", false, PackedInt32Array())
@@ -310,6 +320,9 @@ func _handle_at(p: Vector2) -> Dictionary:
 					if sp == null:
 						continue
 					var d: float = (sp as Vector2).distance_to(p)
+					# Ways share the nodes of the network: the selected one keeps its ends.
+					if best_d == d and best.get("name", "") == sel_name and path == sel_path:
+						continue
 					if d <= best_d:
 						best_d = d
 						best = {"name": r["name"], "path": path, "index": i, "handle": s[1]}
@@ -537,6 +550,8 @@ func drag(p: Vector2) -> void:
 			var skip: PackedStringArray = _press.get("presas", PackedStringArray())
 			if not _press["path"]:
 				skip.append(String(_press["name"]))
+			else:
+				skip.append_array(_ways_at(String(_press["name"]), from))
 			var s := _snap(v, null, "\n".join(skip))
 			_drag_at = s["at"]
 			if s["what"] != "porta" and s["what"] != "no":
@@ -557,6 +572,21 @@ func drag(p: Vector2) -> void:
 		else:
 			text += "\n" + main.T("godot-gd-trajeto-leitura-presas", [held])
 	_readout_at(_drag_at, text, false)
+
+
+## The forklift way `name` and the others that meet at its node at `at` (they move along with
+## it); nothing for a floor path.
+func _ways_at(name: String, at: Vector3) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not bool(_route(name, true).get("via", false)):
+		return out
+	for r in paths:
+		if not bool(r.get("via", false)):
+			continue
+		var ns: PackedVector3Array = r["nodes"]
+		if r["name"] == name or ns[0].distance_to(at) < 0.01 or ns[ns.size() - 1].distance_to(at) < 0.01:
+			out.append(String(r["name"]))
+	return out
 
 
 ## `to` moved from `from` only along the model's X axis (`axis` "x") or Y axis ("y"), the
@@ -905,7 +935,9 @@ func finish() -> bool:
 	var pts := PackedVector3Array(points)
 	var rs := PackedFloat64Array(radii)
 	var name: String
-	if is_path():
+	if mode == VIA:
+		name = tr.nova_via(pts, rs, via_two_way)
+	elif is_path():
 		name = tr.novo_caminho(pts, rs, path_width)
 	else:
 		# From an object or a belt's output end; to an object or a belt's input end.
@@ -952,11 +984,14 @@ func delete_selected() -> bool:
 		_back()
 		return true
 	if sel_nodes.is_empty():
+		if _sel_via():
+			_remove_via()
+			return true
 		return false
 	# Two neighbouring nodes are a segment: ask whether the segment goes (as the panel's
 	# button) or the two nodes; Cancelar (or Esc) keeps everything.
 	var count := (_route(sel_name, sel_path).get("nodes", PackedVector3Array()) as PackedVector3Array).size()
-	if sel_nodes.size() == 2 and absi(sel_nodes[0] - sel_nodes[1]) == 1 and count > 2:
+	if sel_nodes.size() == 2 and absi(sel_nodes[0] - sel_nodes[1]) == 1 and count > 2 and not _sel_via():
 		var k := mini(sel_nodes[0], sel_nodes[1])
 		main.ask({"name": "Dialogo_ApagarTrecho",
 			"title": main.T("godot-gd-trajeto-pergunta-titulo"),
@@ -969,6 +1004,17 @@ func delete_selected() -> bool:
 		return true
 	_remove_selected_nodes()
 	return true
+
+
+## Takes the selected forklift way out of the network.
+func _remove_via() -> void:
+	var name := sel_name
+	if tr.apagar_via(name):
+		_select("", false, PackedInt32Array())
+		main.after_edit()
+		main.set_status(main.T("godot-gd-trajeto-via_removida", [name]))
+	else:
+		main.set_status(main.T("godot-gd-trajeto-nao_removeu", [tr.last_error()]))
 
 
 ## The answer "Apagar o trecho" of Del's question: as the panel's button.
@@ -1013,11 +1059,14 @@ func _label(kind: String) -> String:
 			return main.T("godot-gd-esteira-desenhada")
 		BELT_CHANNELED:
 			return main.T("godot-gd-esteira-com-canaletas")
+		VIA:
+			return main.T("godot-gd-via-de-empilhadeira")
 	return main.T("godot-gd-caminho-no-piso")
 
 
 func panel() -> Array:
-	var rows := [{"kind": "title", "text": _label(mode) if sel_name == "" else main.T("godot-gd-trajeto-caminho-n", [sel_name]) if sel_path else main.T("godot-gd-trajeto-esteira-n", [sel_name])}]
+	var via := _sel_via()
+	var rows := [{"kind": "title", "text": _label(mode) if sel_name == "" else main.T("godot-gd-trajeto-via-n", [sel_name]) if via else main.T("godot-gd-trajeto-caminho-n", [sel_name]) if sel_path else main.T("godot-gd-trajeto-esteira-n", [sel_name])}]
 	var r := _route(sel_name, sel_path)
 	if r.is_empty():
 		rows.append({"kind": "help", "text": main.T("godot-gd-trajeto-clique_no_chao_para_por-2")})
@@ -1025,9 +1074,12 @@ func panel() -> Array:
 		rows.append({"kind": "check", "name": "Trajeto_InclinacaoFixa", "text": main.T("godot-gd-trajeto-inclinacao_fixa_no_proximo_trecho"), "on": grade_on, "action": "trajeto_inclinacao_fixa"})
 		rows.append({"kind": "number", "name": "Trajeto_Inclinacao", "label": main.T("godot-gd-trajeto-inclinacao-pct"), "value": grade_pct, "min": -100.0, "max": 100.0, "step": 0.5, "action": "trajeto_inclinacao"})
 		rows.append({"kind": "number", "name": "Trajeto_RaioDesenho", "label": main.T("godot-gd-trajeto-raio_das_curvas_m_0"), "value": new_radius, "min": 0.0, "max": 50.0, "step": 0.05, "action": "trajeto_raio_desenho"})
-		if is_path():
+		if mode == VIA:
+			rows.append({"kind": "check", "name": "Trajeto_NovasViasMaoDupla", "text": main.T("godot-gd-trajeto-novas_vias_em_mao_dupla"), "on": via_two_way, "action": "trajeto_novas_vias_mao_dupla"})
+			rows.append({"kind": "help", "name": "Trajeto_AjudaVia", "text": main.T("godot-gd-trajeto-via-ajuda")})
+		elif is_path():
 			rows.append({"kind": "number", "name": "Trajeto_LarguraCaminho", "label": main.T("godot-gd-trajeto-largura_do_caminho_m"), "value": path_width, "min": 0.6, "max": 10.0, "step": 0.05, "action": "trajeto_largura_caminho"})
-		rows.append({"kind": "info", "name": "Trajeto_Resumo", "text": main.T("godot-gd-trajeto-esteira_s_desenhada_s_caminho", [belts.size(), paths.size()])})
+		rows.append({"kind": "info", "name": "Trajeto_Resumo", "text": _counts()})
 		rows.append({"kind": "help", "name": "Trajeto_AjudaEncaixe", "text": main.T("godot-gd-trajeto-encaixe-ajuda")})
 		return rows
 	var nodes: PackedVector3Array = r["nodes"]
@@ -1039,7 +1091,7 @@ func panel() -> Array:
 	rows.append({"kind": "info", "name": "Trajeto_Resumo", "text": info})
 	rows.append({"kind": "info", "name": "Trajeto_Inclinacao", "text": main.T("godot-gd-trajeto-maior_inclinacao_maximo", [_num(float(r["max_degrees"]), 1), _num(float(r["limit"]), 1)])})
 	if r["too_steep"]:
-		rows.append({"kind": "warning", "name": "Trajeto_Ingreme", "text": main.T("godot-gd-trajeto-acima-maximo") if not sel_path else main.T("godot-gd-trajeto-rampa-ingreme")})
+		rows.append({"kind": "warning", "name": "Trajeto_Ingreme", "text": main.T("godot-gd-trajeto-acima-maximo") if not sel_path else main.T("godot-gd-trajeto-via-ingreme") if via else main.T("godot-gd-trajeto-rampa-ingreme")})
 	var tight: PackedInt32Array = r.get("tight", PackedInt32Array())
 	if not tight.is_empty():
 		var at := PackedStringArray()
@@ -1057,9 +1109,14 @@ func panel() -> Array:
 		rows.append({"kind": "button", "name": "Trajeto_Juntar", "text": main.T("godot-gd-trajeto-juntar_com_num_trajeto_so", [partner]), "action": "trajeto_juntar"})
 	rows.append({"kind": "number", "name": "Trajeto_ParaleloDist", "label": main.T("godot-gd-trajeto-paralelo_a_m_a_esquerda"), "value": parallel_dist, "min": -50.0, "max": 50.0, "step": 0.05, "action": "trajeto_paralelo_dist"})
 	rows.append({"kind": "button", "name": "Trajeto_Paralelo", "text": main.T("godot-gd-trajeto-desenhar_paralelo"), "action": "trajeto_paralelo"})
-	if sel_path:
+	if via:
+		rows.append({"kind": "check", "name": "Trajeto_ViaMaoDupla", "text": main.T("godot-tool-panels-mao_dupla"), "on": bool(r["two_way"]), "action": "trajeto_via_mao_dupla"})
+		rows.append({"kind": "number", "name": "Trajeto_ViaCapacidade", "label": main.T("godot-tool-panels-capacidade_veiculos_0_sem_controle"), "value": int(r["capacity"]), "min": 0, "max": 100, "step": 1, "action": "trajeto_via_capacidade"})
+		rows.append({"kind": "button", "name": "Trajeto_Inverter", "text": main.T("godot-gd-trajeto-inverter_o_sentido"), "enabled": not bool(r["two_way"]), "action": "trajeto_inverter"})
+		rows.append({"kind": "button", "name": "Trajeto_ViaExcluir", "text": main.T("godot-gd-trajeto-excluir_a_via"), "action": "trajeto_via_excluir"})
+	elif sel_path:
 		rows.append({"kind": "check", "name": "Trajeto_Escada", "text": main.T("godot-gd-trajeto-escada_degraus_so_pedestres"), "on": bool(r.get("stair", false)), "action": "trajeto_escada"})
-	if sel_path and (nodes[0].y > 0.001 or nodes[nodes.size() - 1].y > 0.001):
+	if sel_path and not via and (nodes[0].y > 0.001 or nodes[nodes.size() - 1].y > 0.001):
 		rows.append({"kind": "button", "name": "Trajeto_Rampas", "text": main.T("godot-gd-trajeto-rampas_de_acesso_nas_pontas"), "action": "trajeto_rampas"})
 	if not sel_path:
 		rows.append({"kind": "choice", "name": "Trajeto_Tipo", "label": main.T("godot-gd-trajeto-tipo"), "items": [[main.T("godot-gd-esteira-simples"), "simples"], [main.T("godot-gd-esteira-com-canaletas"), "canaletas"]], "value": r["style"], "action": "trajeto_tipo"})
@@ -1077,7 +1134,9 @@ func panel() -> Array:
 		rows.append({"kind": "number", "name": "Trajeto_Z", "label": main.T("godot-gd-trajeto-altura_m"), "value": snappedf(n.y, 0.001), "min": 0.0, "max": 100.0, "step": 0.01, "action": "trajeto_z"})
 		if i > 0 and i < nodes.size() - 1:
 			rows.append({"kind": "number", "name": "Trajeto_Raio", "label": main.T("godot-gd-trajeto-raio_da_curva_m_0"), "value": snappedf(rs[i], 0.001), "min": 0.0, "max": 100.0, "step": 0.05, "action": "trajeto_raio"})
-			if not sel_path:
+			if via:
+				rows.append({"kind": "button", "name": "Trajeto_Dividir", "text": main.T("godot-gd-trajeto-por_no_da_rede_aqui"), "action": "trajeto_dividir"})
+			elif not sel_path:
 				rows.append({"kind": "button", "name": "Trajeto_Dividir", "text": main.T("godot-gd-trajeto-dividir_a_esteira_neste_no"), "action": "trajeto_dividir"})
 	elif _segment() >= 0:
 		var k := _segment()
@@ -1097,10 +1156,20 @@ func panel() -> Array:
 		rows.append({"kind": "button", "name": "Trajeto_Constante", "text": main.T("godot-gd-trajeto-inclinacao_constante_entre_as_pontas"), "action": "trajeto_constante"})
 	if not sel_nodes.is_empty():
 		rows.append({"kind": "button", "name": "Trajeto_ExcluirNo", "text": main.T("godot-gd-trajeto-remover_no_s_del"), "enabled": nodes.size() - sel_nodes.size() >= 2, "action": "trajeto_excluir_no"})
-	if sel_nodes.size() == 2 and absi(sel_nodes[0] - sel_nodes[1]) == 1:
+	if sel_nodes.size() == 2 and absi(sel_nodes[0] - sel_nodes[1]) == 1 and not via:
 		rows.append({"kind": "button", "name": "Trajeto_ApagarTrecho", "text": main.T("godot-gd-trajeto-apagar_o_trecho_entre_os"), "enabled": nodes.size() > 2, "action": "trajeto_apagar_trecho"})
 	rows.append({"kind": "help", "text": main.T("godot-gd-trajeto-arraste_o_losango_do_no")})
 	return rows
+
+
+## How many belts, floor paths and forklift ways are drawn.
+func _counts() -> String:
+	var ways := 0
+	for r in paths:
+		if bool(r.get("via", false)):
+			ways += 1
+	var text: String = main.T("godot-gd-trajeto-esteira_s_desenhada_s_caminho", [belts.size(), paths.size() - ways])
+	return text if ways == 0 else text + "\n" + main.T("godot-gd-trajeto-vias_na_rede", [ways])
 
 
 ## The divert of the selected belt (two or more outputs): its rule, as in Propriedades,
@@ -1273,6 +1342,9 @@ func form(what: String, value: String) -> void:
 		"trajeto_largura_caminho":
 			path_width = maxf(v, 0.3)
 			return
+		"trajeto_novas_vias_mao_dupla":
+			via_two_way = value == "1" or value == "true"
+			return
 		"trajeto_paralelo_dist":
 			parallel_dist = v
 			return
@@ -1338,8 +1410,23 @@ func form(what: String, value: String) -> void:
 		"trajeto_constante":
 			var s := _span()
 			ok = tr.inclinacao_constante(sel_name, sel_path, s[0], s[1])
+		"trajeto_via_mao_dupla":
+			ok = tr.por_via(sel_name, value == "1" or value == "true", int(r["capacity"]))
+		"trajeto_via_capacidade":
+			ok = tr.por_via(sel_name, bool(r["two_way"]), int(v))
+		"trajeto_via_excluir":
+			_remove_via()
+			return
 		"trajeto_dividir":
-			if sel_nodes.size() == 1:
+			if sel_nodes.size() == 1 and _sel_via():
+				var second: String = tr.dividir_via(sel_name, sel_nodes[0])
+				ok = second != ""
+				if ok:
+					main.after_edit()
+					_select(second, true, PackedInt32Array())
+					main.set_status(main.T("godot-gd-trajeto-no_da_rede_posto", [String(_route(second, true).get("from", ""))]))
+					return
+			elif sel_nodes.size() == 1:
 				var other: String = tr.dividir(sel_name, sel_nodes[0])
 				ok = other != ""
 				if ok:
@@ -1359,21 +1446,33 @@ func form(what: String, value: String) -> void:
 		"trajeto_juntar":
 			var gone: String = tr.juntar(sel_name, sel_path)
 			ok = gone != ""
+			if ok and _sel_via():
+				# The way takes the name of its new ends.
+				main.after_edit()
+				_select(gone, true, PackedInt32Array())
+				main.set_status(main.T("godot-gd-trajeto-vias_juntadas", [gone]))
+				return
 			if ok:
 				main.after_edit()
 				_select(sel_name, sel_path, PackedInt32Array())
 				main.set_status(main.T("godot-gd-trajeto-e_viraram_um_trajeto_so", [sel_name, gone]))
 				return
 		"trajeto_inverter":
-			ok = tr.inverter(sel_name, sel_path)
+			var turned := sel_name
+			if _sel_via():
+				turned = tr.inverter_via(sel_name)
+				ok = turned != ""
+			else:
+				ok = tr.inverter(sel_name, sel_path)
 			if ok:
 				var n := (r["nodes"] as PackedVector3Array).size()
 				var flipped := PackedInt32Array()
+				var sel_path_was := sel_path
 				for i in sel_nodes:
 					flipped.append(n - 1 - i)
 				main.after_edit()
-				_select(sel_name, sel_path, flipped)
-				main.set_status(main.T("godot-gd-trajeto-agora_corre_no_sentido_contrario", [sel_name]))
+				_select(turned, sel_path_was, flipped)
+				main.set_status(main.T("godot-gd-trajeto-agora_corre_no_sentido_contrario", [turned]))
 				return
 		"trajeto_giro_graus":
 			turn_deg = v
@@ -1465,12 +1564,13 @@ func _draw_route(e: EditorUtsim, r: Dictionary, path: bool) -> void:
 	var color := SELECTED if sel else (PATH if path else ROUTE)
 	if r["too_steep"]:
 		color = STEEP
-	var lift := Vector3(0, 0.03, 0)
+	# A way is also drawn by the Rede tool (`rede.gd`): over it.
+	var lift := Vector3(0, 0.07 if r.get("via", false) else 0.03, 0)
 	for i in line.size() - 1:
 		e._ribbon(line[i] + lift, line[i + 1] + lift, 0.10 if sel else 0.06, color)
 	# Which way the belt runs: chevrons along it, pointing to the exit.
 	for a in r.get("arrows", []):
-		var at: Vector3 = a[0] + Vector3(0, 0.05, 0)
+		var at: Vector3 = a[0] + lift + Vector3(0, 0.02, 0)
 		var dir: Vector3 = a[1]
 		var side := Vector3(-dir.z, 0.0, dir.x).normalized() * ARROW_SIZE
 		var tip := at + dir * ARROW_SIZE
@@ -1600,7 +1700,7 @@ func _draw_drawing(e: EditorUtsim) -> void:
 		rs.append(0.0)
 		if new_radius > 0.0 and rs.size() >= 3:
 			rs[rs.size() - 2] = new_radius
-	var draft: Dictionary = tr.rascunho(pts, rs, is_path())
+	var draft: Dictionary = tr.rascunho(pts, rs, mode)
 	var line: PackedVector3Array = draft["line"]
 	var steep := false
 	var text := ""
@@ -1616,7 +1716,7 @@ func _draw_drawing(e: EditorUtsim) -> void:
 		var tight: PackedInt32Array = draft["tight"]
 		var k := tight.find(pts.size() - 2)
 		if k >= 0:
-			text += "\n" + main.T("godot-gd-trajeto-leitura-curva-fechada", [_num((draft["tight_radii"] as PackedFloat64Array)[k]), _num(tr.raio_minimo(is_path()))])
+			text += "\n" + main.T("godot-gd-trajeto-leitura-curva-fechada", [_num((draft["tight_radii"] as PackedFloat64Array)[k]), _num(tr.raio_minimo(mode))])
 		if typed != "":
 			text = main.T("godot-gd-trajeto-leitura-digitado", [typed]) + "\n" + text
 		_readout_at(cursor, text, steep or k >= 0)
@@ -1625,7 +1725,7 @@ func _draw_drawing(e: EditorUtsim) -> void:
 	var color := STEEP if steep else DRAWING
 	for i in line.size() - 1:
 		e._ribbon(line[i] + Vector3(0, 0.04, 0), line[i + 1] + Vector3(0, 0.04, 0), 0.12, color)
-	if is_path():
+	if mode == FLOOR_PATH:
 		_edges(e, line, path_width, color)
 	for p in points:
 		_handle(e, p, 0.24, DRAWING)

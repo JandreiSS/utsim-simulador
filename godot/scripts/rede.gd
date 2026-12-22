@@ -126,13 +126,43 @@ func node_screen(name: String) -> Variant:
 	return editor.ed.net_node_screen(name)
 
 
+## The line of an edge as drawn now: its curve, with the ends where the nodes are (one may be
+## on the move); empty when a node is missing.
+func edge_line(edge: Dictionary) -> PackedVector3Array:
+	if edge.is_empty():
+		return PackedVector3Array()
+	var a = node_position(edge["from"])
+	var b = node_position(edge["to"])
+	if a == null or b == null:
+		return PackedVector3Array()
+	var line := PackedVector3Array(edge.get("line", PackedVector3Array()))
+	if line.size() < 2:
+		return PackedVector3Array([a, b])
+	line[0] = a
+	line[line.size() - 1] = b
+	return line
+
+
+## The point at half the length of `line` and the direction there.
+func edge_middle(line: PackedVector3Array) -> PackedVector3Array:
+	var total := 0.0
+	for k in range(1, line.size()):
+		total += line[k].distance_to(line[k - 1])
+	var left := total * 0.5
+	for k in range(1, line.size()):
+		var d := line[k].distance_to(line[k - 1])
+		if d >= left and d > 0.0:
+			return PackedVector3Array([line[k - 1].lerp(line[k], left / d), (line[k] - line[k - 1]) / d])
+		left -= d
+	return PackedVector3Array([line[0], Vector3.RIGHT])
+
+
 ## Screen point of the middle of an edge, or null (scripts).
 func edge_screen(from: String, to: String) -> Variant:
-	var a = node_position(from)
-	var b = node_position(to)
-	if a == null or b == null:
+	var line := edge_line(_edge(from, to))
+	if line.size() < 2:
 		return null
-	var m: Vector3 = ((a as Vector3) + (b as Vector3)) * 0.5
+	var m := edge_middle(line)[0]
 	if main.camera.is_position_behind(m):
 		return null
 	return main.camera.unproject_position(m)
@@ -279,19 +309,18 @@ func draw(e: EditorUtsim) -> void:
 	var lift := Vector3(0, 0.05, 0)
 	var width := 0.22 if active() else 0.14
 	for edge in net["edges"]:
-		var a = node_position(edge["from"])
-		var b = node_position(edge["to"])
-		if a == null or b == null:
+		var line := edge_line(edge)
+		if line.size() < 2:
 			continue
 		var color := CONTROLLED if edge["controlled"] else FREE
 		if selected_edge.size() == 2 and selected_edge[0] == edge["from"] and selected_edge[1] == edge["to"]:
 			color = SELECTED
-		var pa: Vector3 = (a as Vector3) + lift
-		var pb: Vector3 = (b as Vector3) + lift
-		e._ribbon(pa, pb, width, color)
+		for k in line.size() - 1:
+			e._ribbon(line[k] + lift, line[k + 1] + lift, width, color)
 		if not edge["two_way"]:
-			var mid := pa.lerp(pb, 0.5)
-			var d := (pb - pa).normalized()
+			var half := edge_middle(line)
+			var mid := half[0] + lift
+			var d := half[1]
 			e._arrow(mid - d * 0.35, mid + d * 0.35, color, width * 0.6)
 	if not active() and net["nodes"].size() > 0:
 		for n in net["nodes"]:

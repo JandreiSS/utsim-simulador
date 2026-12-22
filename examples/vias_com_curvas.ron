@@ -1,0 +1,41 @@
+// Vias de empilhadeira com curvas: a doca, a montagem e o estoque ficam num anel de vias de
+// mão única com cantos arredondados (raio de 3 m), e um ramal de mão dupla vai à recarga.
+// As pontas das vias são nós da rede; os pontos `via` só dão a forma. A empilhadeira anda
+// pela curva, e o tempo de viagem usa o comprimento dela.
+// Tempos em segundos, distâncias em metros.
+Model(
+    name: "Vias com curvas",
+    description: "Duas empilhadeiras num anel de vias de mão única com curvas",
+    run: (stop_time: 7200.0, seed: 11, replications: 5),
+    objects: [
+        (name: "chegada", kind: Source(interarrival: Exp(mean: 90.0)), position: (-12.0, -3.0, 0.0)),
+        (name: "doca", kind: Queue(), transport: "empilhadeiras", position: (-8.0, -3.0, 0.0)),
+        (name: "montagem", kind: Processor(process: Exp(mean: 45.0)), transport: "empilhadeiras", position: (8.0, -3.0, 0.0)),
+        (name: "estoque", kind: Queue(), position: (0.0, 13.0, 0.0)),
+        (name: "expedido", kind: Sink, position: (-5.0, 13.0, 0.0)),
+        (name: "empilhadeiras", kind: Dispatcher(team: ["empilhadeira_1", "empilhadeira_2"]), position: (-14.0, 5.0, 0.0)),
+        (name: "empilhadeira_1", kind: Transporter(speed: 2.0, load_time: Const(8.0), unload_time: Const(8.0), home: true),
+         position: (0.0, 5.0, 0.0), visual: Some((asset: Some("empilhadeira")))),
+        (name: "empilhadeira_2", kind: Transporter(speed: 2.0, load_time: Const(8.0), unload_time: Const(8.0), home: true),
+         position: (4.0, 5.0, 0.0), visual: Some((asset: Some("empilhadeira")))),
+    ],
+    connections: [
+        ("chegada", "doca"), ("doca", "montagem"), ("montagem", "estoque"), ("estoque", "expedido"),
+    ],
+    network: Some((
+        nodes: [
+            (name: "n_doca", position: (-8.0, 0.0, 0.0)),
+            (name: "n_montagem", position: (8.0, 0.0, 0.0)),
+            (name: "n_estoque", position: (0.0, 10.0, 0.0)),
+            (name: "n_recarga", position: (0.0, 5.0, 0.0)),
+        ],
+        edges: [
+            (from: "n_doca", to: "n_montagem", two_way: false),
+            (from: "n_montagem", to: "n_estoque", two_way: false,
+             via: [(at: (14.0, 0.0, 0.0), radius: Some(3.0)), (at: (14.0, 10.0, 0.0), radius: Some(3.0))]),
+            (from: "n_estoque", to: "n_doca", two_way: false,
+             via: [(at: (-14.0, 10.0, 0.0), radius: Some(3.0)), (at: (-14.0, 0.0, 0.0), radius: Some(3.0))]),
+            (from: "n_estoque", to: "n_recarga"),
+        ],
+    )),
+)

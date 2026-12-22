@@ -479,20 +479,15 @@ fn pick_edge(
     project: &dyn Fn(Vec3) -> Option<Vec2>,
 ) -> Option<(String, String)> {
     let net = ed.doc.model().network.as_ref()?;
-    let at = |n: &str| {
-        net.nodes
-            .iter()
-            .find(|x| x.name == n)
-            .map(|x| Vec3::from(layout::to_bevy(x.position)))
-    };
     let mut screen = Vec::new();
     let mut owners = Vec::new();
     for e in &net.edges {
-        if let (Some(a), Some(b)) = (at(&e.from), at(&e.to))
-            && let (Some(pa), Some(pb)) = (project(a), project(b))
-        {
-            screen.push(([pa.x, pa.y], [pb.x, pb.y]));
-            owners.push((e.from.clone(), e.to.clone()));
+        for w in net.edge_line(e).unwrap_or_default().windows(2) {
+            let end = |p: [f64; 3]| project(Vec3::from(layout::to_bevy(p)));
+            if let (Some(pa), Some(pb)) = (end(w[0]), end(w[1])) {
+                screen.push(([pa.x, pa.y], [pb.x, pb.y]));
+                owners.push((e.from.clone(), e.to.clone()));
+            }
         }
     }
     nearest_segment([cursor.x, cursor.y], &screen, LINE_PICK_PIXELS).map(|k| owners[k].clone())
@@ -755,6 +750,7 @@ fn new_edge(ed: &Editor, from: &str, to: &str) -> Command {
         to: to.to_string(),
         two_way: ed.new_two_way,
         capacity: None,
+        via: Vec::new(),
     })
 }
 

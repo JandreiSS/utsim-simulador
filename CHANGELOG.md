@@ -6,6 +6,13 @@ seção, com a data da tag.
 
 ## [Não lançado]
 
+## [0.2.0-dev.83] - 2026-12-22
+
+### Novo
+- UTSim 3D: vias de empilhadeira com curvas. A entrada **Via de empilhadeira** da Biblioteca (grupo Mover) arma a ferramenta Trajeto para desenhar a rede de caminhos por nós, com o raio de cada curva, os encaixes, a prévia do comprimento e da rampa, o arraste dos nós, a alça de curvar, o paralelo, o giro e o desfazer que as esteiras já tinham. O raio de partida é 1,5 m, e o painel avisa curva mais fechada que isso e rampa acima de 10 %.
+- Uma via é um trecho da rede: as pontas são nós da rede, e os nós do meio só dão a forma. Começar ou acabar num nó, ou na linha de outra via, liga as duas (a rede ganha um nó ali). No painel da via ficam a mão dupla, a capacidade, inverter o sentido, juntar com a via seguinte, pôr um nó da rede num nó do meio e excluir.
+- As empilhadeiras e os AGVs percorrem a curva: o menor caminho e o tempo de viagem usam o comprimento dela, e a capacidade vale para a via inteira (família v0.28.0, campo `via` da aresta). A ferramenta Rede e o visualizador desenham e selecionam a via pela curva. Os modelos antigos abrem e dão os mesmos resultados.
+
 ## [0.2.0-dev.82] - 2026-12-15
 
 ### Novo

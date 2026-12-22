@@ -390,11 +390,13 @@ pub fn capacity_labels(network: &NetworkView) -> Vec<Label> {
         .iter()
         .filter_map(|seg| {
             let capacity = seg.capacity?;
-            let mid = [
-                (seg.a[0] + seg.b[0]) / 2.0,
-                (seg.a[1] + seg.b[1]) / 2.0,
-                (seg.a[2] + seg.b[2]) / 2.0,
-            ];
+            // The middle of a straight edge, or the middle point of the curve.
+            let k = seg.line.len() / 2;
+            let (a, b) = match seg.line.len() {
+                0 | 2 => (seg.a, seg.b),
+                _ => (seg.line[k], seg.line[k]),
+            };
+            let mid = std::array::from_fn(|i| (a[i] + b[i]) / 2.0);
             Some(Label {
                 text: fx("ui-capacidade_rotulo", &[("n", vx(&capacity))]),
                 position: mid,

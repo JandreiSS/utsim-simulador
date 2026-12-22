@@ -28,8 +28,8 @@ pub fn with_direction(edge: &EdgeDef, direction: Direction) -> EdgeDef {
         Direction::TwoWay => e.two_way = true,
         Direction::Forward => e.two_way = false,
         Direction::Backward => {
+            e = e.reversed();
             e.two_way = false;
-            std::mem::swap(&mut e.from, &mut e.to);
         }
     }
     e
@@ -613,6 +613,7 @@ mod tests {
             to: "b".into(),
             two_way: true,
             capacity: Some(2),
+            via: Vec::new(),
         };
         let back = with_direction(&e, Direction::Backward);
         assert_eq!(

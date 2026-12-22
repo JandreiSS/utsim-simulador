@@ -278,15 +278,19 @@ network: Some((
 | `edges` | obrigatório | arestas `from` e `to` |
 | `two_way` | `true` | a aresta pode ser percorrida nos dois sentidos |
 | `capacity` | ilimitada | quantos veículos cabem na aresta ao mesmo tempo (usado pelos AGVs) |
+| `via` | nenhum | pontos por onde a aresta passa entre os dois nós, na ordem de `from` para `to`: `(at: (x, y, z), radius: Some(3.0))`. O `radius` (m) arredonda a quina; ausente, a quina é viva |
 
 Regras:
 
-- o comprimento de uma aresta é a distância em linha reta entre os seus nós;
+- o comprimento de uma aresta reta é a distância entre os seus nós; o de uma aresta com `via` é o da linha com as curvas, que o veículo percorre. O raio diminui quando não cabe: a curva não passa da metade de nenhum dos dois trechos;
+- a aresta com curvas continua sendo **uma** aresta: a `capacity` vale para ela inteira;
 - as viagens seguem o menor caminho. Em empate, vale o que passa antes pelos nós listados primeiro, o que mantém o resultado determinístico;
 - um ponto fora da rede entra e sai pelo **nó mais próximo**, em linha reta;
 - arestas de mão única são permitidas. A rede precisa permitir ir de qualquer nó a qualquer outro, senão o `utsim check` recusa.
 
-Mão única pode alongar muito o caminho de volta. Veja `examples/rede_de_caminhos.ron`.
+Mão única pode alongar muito o caminho de volta. Veja `examples/rede_de_caminhos.ron` e, com curvas, `examples/vias_com_curvas.ron`.
+
+No UTSim 3D, a **Via de empilhadeira** (Biblioteca, grupo Mover) desenha a rede com curvas, como as esteiras: cada clique põe um nó, `[` e `]` mudam o raio da próxima curva e `Enter` termina. As pontas da via são nós da rede, e os nós do meio são os pontos `via` dela. Uma via que começa ou acaba num nó da rede, ou na linha de outra via, se liga a ela. Os veículos entram e saem da rede pelos nós: para entrarem no meio de uma via longa, selecione um nó do meio e use **Pôr um nó da rede aqui**.
 
 No visualizador, a camada **Rede** do modo Editar desenha a rede sem escrever o arquivo: a ferramenta **Nó** coloca nós no chão, a ferramenta **Aresta** liga um nó ao outro (clicar no chão cria o nó já ligado), e o painel mostra o comprimento, o sentido e a capacidade da aresta selecionada. A linha tracejada de cada objeto atendido até um nó mostra por onde ele entra na rede. Veja [Primeiros passos](primeiros-passos.md).
 

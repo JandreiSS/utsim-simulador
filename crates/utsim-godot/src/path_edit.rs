@@ -3,8 +3,8 @@
 //! linhas que a cena desenha e as edições, cada uma um `utsim_edit::Command` (ou um
 //! `Batch`, um passo de desfazer).
 //!
-//! Três ferramentas: a esteira simples, a esteira com canaletas e o caminho no piso. As
-//! duas esteiras viram uma `Conveyor` com `route` (nós relativos à posição dela); o
+//! Quatro ferramentas: a esteira simples, a esteira com canaletas, o caminho no piso e a via
+//! de empilhadeira (um trecho da rede de caminhos, [`crate::via_edit`]). As duas esteiras viram uma `Conveyor` com `route` (nós relativos à posição dela); o
 //! caminho vira um corredor de pedestres com `heights` e `radii` (a rede de corredores
 //! passa a segui-lo).
 //!
@@ -17,12 +17,15 @@ use utsim_model::trajeto::{self as tr, BeltDrive, BeltRoute, BeltStyle};
 use utsim_model::{Aisle, AisleKind, Model, ObjectKind, PathNode};
 
 use crate::document::{Editor, snap_to};
+use crate::via_edit::{VIA_MAX_GRADE, VIA_MIN_RADIUS, all_paths, is_via, not_for_via, path_of};
 
-/// Ids da biblioteca das três ferramentas.
+/// Ids da biblioteca das quatro ferramentas.
 pub const BELT_SIMPLE: &str = "EsteiraDesenhada";
 pub const BELT_CHANNELED: &str = "EsteiraCanaletas";
 pub const FLOOR_PATH: &str = "CaminhoPiso";
-pub const IDS: [&str; 3] = [BELT_SIMPLE, BELT_CHANNELED, FLOOR_PATH];
+/// A via de empilhadeira: um trecho da rede de caminhos ([`crate::via_edit`]).
+pub const VIA: &str = "ViaEmpilhadeira";
+pub const IDS: [&str; 4] = [BELT_SIMPLE, BELT_CHANNELED, FLOOR_PATH, VIA];
 
 /// Altura padrão da superfície de uma esteira nova (m): a de uma bancada.
 pub const BELT_HEIGHT: f64 = 0.8;
@@ -37,7 +40,7 @@ pub const RAMP_RUN: f64 = 12.0;
 /// Passo do encaixe de ângulo (graus).
 pub const ANGLE_STEP: f64 = 15.0;
 
-/// A ferramenta de uma entrada da biblioteca, se for uma das três.
+/// A ferramenta de uma entrada da biblioteca, se for uma das quatro.
 pub fn tool_of(id: &str) -> Option<&'static str> {
     IDS.into_iter().find(|t| *t == id)
 }
@@ -89,12 +92,12 @@ pub const PATH_MIN_RADIUS: f64 = 0.5;
 /// Abaixo desta virada (graus), o nó não faz curva.
 const TURN_DEG: f64 = 1.0;
 
-/// O raio mínimo de curva de um caminho (`path`) ou de uma esteira.
-pub fn min_radius(path: bool) -> f64 {
-    if path {
-        PATH_MIN_RADIUS
-    } else {
-        BELT_MIN_RADIUS
+/// O raio mínimo de curva da ferramenta `tool`.
+pub fn min_radius(tool: &str) -> f64 {
+    match tool {
+        FLOOR_PATH => PATH_MIN_RADIUS,
+        VIA => VIA_MIN_RADIUS,
+        _ => BELT_MIN_RADIUS,
     }
 }
 
@@ -140,7 +143,7 @@ pub fn tight_corners(nodes: &[PathNode], min: f64) -> Vec<(usize, f64)> {
         .collect()
 }
 
-fn d2(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(crate) fn d2(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
 }
 
@@ -290,7 +293,7 @@ pub fn snap_along(
             }
         }
     }
-    for a in model.aisles.iter().filter(|a| !skipped(skip, &a.name)) {
+    for a in all_paths(model).filter(|a| !skipped(skip, &a.name)) {
         for (k, q) in a.points.iter().enumerate() {
             let z = a.heights.get(k).copied().unwrap_or(0.0);
             offer(
@@ -340,7 +343,7 @@ pub fn snap_along(
         }
     }
     // On the line of a floor path: a T-junction (the aisle network joins there).
-    for a in model.aisles.iter().filter(|a| !skipped(skip, &a.name)) {
+    for a in all_paths(model).filter(|a| !skipped(skip, &a.name)) {
         let line = a.centerline();
         for w in line.windows(2) {
             let (u, v) = (w[0], w[1]);
@@ -443,12 +446,12 @@ pub struct Preview {
 }
 
 /// Inclinação máxima da ferramenta (graus): a do tipo de esteira; num caminho, a de uma
-/// rampa de pedestres (8,33 %, 1:12).
+/// rampa de pedestres (8,33 %, 1:12); numa via, 10 %.
 pub fn max_slope(tool: &str) -> f64 {
-    if tool == FLOOR_PATH {
-        (1.0f64 / 12.0).atan().to_degrees()
-    } else {
-        style_of(tool).max_slope()
+    match tool {
+        FLOOR_PATH => (1.0f64 / 12.0).atan().to_degrees(),
+        VIA => VIA_MAX_GRADE.atan().to_degrees(),
+        _ => style_of(tool).max_slope(),
     }
 }
 
@@ -619,7 +622,7 @@ pub fn node_near(model: &Model, p: [f64; 3], radius: f64) -> Option<(String, usi
             take(d2(p, n), (name.to_string(), i, false));
         }
     }
-    for a in &model.aisles {
+    for a in all_paths(model) {
         for (i, q) in a.points.iter().enumerate() {
             take(d2(p, [q[0], q[1], 0.0]), (a.name.clone(), i, true));
         }
@@ -644,7 +647,7 @@ pub fn segment_near(model: &Model, p: [f64; 3], radius: f64) -> Option<(String, 
             take(seg(w[0], w[1]), (name.to_string(), i, false));
         }
     }
-    for a in &model.aisles {
+    for a in all_paths(model) {
         for (i, w) in a.points.windows(2).enumerate() {
             take(
                 seg([w[0][0], w[0][1], 0.0], [w[1][0], w[1][1], 0.0]),
@@ -665,11 +668,11 @@ fn middle(points: &[[f64; 3]], radii: &[f64]) -> [f64; 3] {
     [round_mm(p[0]), round_mm(p[1]), 0.0]
 }
 
-fn round_mm(v: f64) -> f64 {
+pub(crate) fn round_mm(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0 + 0.0
 }
 
-fn round3(p: [f64; 3]) -> [f64; 3] {
+pub(crate) fn round3(p: [f64; 3]) -> [f64; 3] {
     p.map(round_mm)
 }
 
@@ -807,18 +810,15 @@ impl Editor {
     }
 
     fn edit_path(&mut self, name: &str, f: impl FnOnce(&mut Aisle)) -> Result<(), String> {
-        let mut a = self
-            .model()
-            .aisles
-            .iter()
-            .find(|a| a.name == name)
-            .cloned()
-            .ok_or_else(|| {
-                fx(
-                    "godot-path-edit-nao_existe_o_caminho",
-                    &[("name", vx(&name))],
-                )
-            })?;
+        if is_via(self.model(), name) {
+            return self.edit_via(name, f);
+        }
+        let mut a = path_of(self.model(), name).ok_or_else(|| {
+            fx(
+                "godot-path-edit-nao_existe_o_caminho",
+                &[("name", vx(&name))],
+            )
+        })?;
         f(&mut a);
         self.apply(Command::SetAisle {
             name: name.to_string(),
@@ -946,7 +946,7 @@ impl Editor {
     /// Posição absoluta do nó `index` de um trajeto (no caminho, a altura do ponto).
     fn node_abs(&self, name: &str, path: bool, index: usize) -> Option<[f64; 3]> {
         if path {
-            let a = self.model().aisles.iter().find(|a| a.name == name)?;
+            let a = path_of(self.model(), name)?;
             let p = a.points.get(index)?;
             return Some([p[0], p[1], a.heights.get(index).copied().unwrap_or(0.0)]);
         }
@@ -1240,10 +1240,7 @@ impl Editor {
             return Err(tx("godot-path-edit-o_raio_deve_ser_um").into());
         }
         let nodes: Vec<PathNode> = if path {
-            self.model()
-                .aisles
-                .iter()
-                .find(|a| a.name == name)
+            path_of(self.model(), name)
                 .map(|a| a.nodes())
                 .ok_or_else(|| {
                     fx(
@@ -1323,17 +1320,12 @@ impl Editor {
             return Err(tx("godot-path-edit-a_distancia_do_paralelo_deve").into());
         }
         let (nodes, kind_width): (Vec<PathNode>, Option<(AisleKind, f64)>) = if path {
-            let a = self
-                .model()
-                .aisles
-                .iter()
-                .find(|a| a.name == name)
-                .ok_or_else(|| {
-                    fx(
-                        "godot-path-edit-nao_existe_o_caminho",
-                        &[("name", vx(&name))],
-                    )
-                })?;
+            let a = path_of(self.model(), name).ok_or_else(|| {
+                fx(
+                    "godot-path-edit-nao_existe_o_caminho",
+                    &[("name", vx(&name))],
+                )
+            })?;
             (a.nodes(), Some((a.kind, a.width)))
         } else {
             let (o, r) = self.route_of(name)?;
@@ -1371,6 +1363,10 @@ impl Editor {
             } else {
                 0.0
             });
+        }
+        if path && is_via(self.model(), name) {
+            let two_way = path_of(self.model(), name).is_some_and(|a| a.two_way);
+            return self.add_via(&pts, &radii, two_way);
         }
         if let Some((kind, width)) = kind_width {
             let made = self.add_floor_path(&pts, &radii, width)?;
@@ -1433,14 +1429,12 @@ impl Editor {
         index: usize,
     ) -> Result<(), String> {
         if path {
-            let n = self
-                .model()
-                .aisles
-                .iter()
-                .find(|a| a.name == name)
-                .map_or(0, |a| a.points.len());
+            let n = path_of(self.model(), name).map_or(0, |a| a.points.len());
             if n <= 2 {
                 return Err(tx("godot-path-edit-o_caminho_precisa_de_ao-2").into());
+            }
+            if (index == 0 || index + 1 == n) && is_via(self.model(), name) {
+                return Err(tx("godot-path-edit-a_ponta_da_via_e_um").into());
             }
             return self.edit_path(name, |a| a.remove_point(index));
         }
@@ -1536,6 +1530,9 @@ impl Editor {
 
     /// Caminho como escada (degraus, só pedestres) ou de volta a rampa ou piso.
     pub fn set_stair(&mut self, name: &str, on: bool) -> Result<(), String> {
+        if is_via(self.model(), name) {
+            return Err(not_for_via(name));
+        }
         self.edit_path(name, |a| {
             a.stair = on;
             if on {
@@ -1548,18 +1545,15 @@ impl Editor {
     /// passarela): um nó novo no piso, em linha com a ponta, a 12 vezes a altura dela. Um
     /// passo de desfazer; devolve quantas rampas pôs.
     pub fn access_ramps(&mut self, name: &str) -> Result<usize, String> {
-        let a = self
-            .model()
-            .aisles
-            .iter()
-            .find(|a| a.name == name)
-            .cloned()
-            .ok_or_else(|| {
-                fx(
-                    "godot-path-edit-nao_existe_o_caminho",
-                    &[("name", vx(&name))],
-                )
-            })?;
+        if is_via(self.model(), name) {
+            return Err(not_for_via(name));
+        }
+        let a = path_of(self.model(), name).ok_or_else(|| {
+            fx(
+                "godot-path-edit-nao_existe_o_caminho",
+                &[("name", vx(&name))],
+            )
+        })?;
         let nodes = a.nodes();
         let n = nodes.len();
         if n < 2 {
@@ -1789,11 +1783,11 @@ impl Editor {
     /// saídas e não se liga mais à da frente). Um passo de desfazer; devolve o nome do
     /// trajeto novo (vazio se não houve).
     pub fn cut_segment(&mut self, name: &str, path: bool, index: usize) -> Result<String, String> {
+        if path && is_via(self.model(), name) {
+            return Err(not_for_via(name));
+        }
         let n = if path {
-            self.model()
-                .aisles
-                .iter()
-                .find(|a| a.name == name)
+            path_of(self.model(), name)
                 .map(|a| a.points.len())
                 .ok_or_else(|| {
                     fx(
@@ -1836,18 +1830,12 @@ impl Editor {
             });
         }
         if path {
-            let a = self
-                .model()
-                .aisles
-                .iter()
-                .find(|a| a.name == name)
-                .cloned()
-                .ok_or_else(|| {
-                    fx(
-                        "godot-path-edit-nao_existe_o_caminho",
-                        &[("name", vx(&name))],
-                    )
-                })?;
+            let a = path_of(self.model(), name).ok_or_else(|| {
+                fx(
+                    "godot-path-edit-nao_existe_o_caminho",
+                    &[("name", vx(&name))],
+                )
+            })?;
             let mut first = a.clone();
             while first.points.len() > index + 1 {
                 first.remove_point(first.points.len() - 1);
@@ -1891,6 +1879,9 @@ impl Editor {
     /// ligações também (quem a alimentava passa a recebê-la). Um passo de desfazer.
     pub fn reverse_route(&mut self, name: &str, path: bool) -> Result<(), String> {
         if path {
+            if is_via(self.model(), name) {
+                return self.reverse_via(name).map(|_| ());
+            }
             return self.edit_path(name, |a| a.reverse());
         }
         let ins: Vec<String> = self
@@ -1947,12 +1938,15 @@ impl Editor {
     pub fn join_partner(&self, name: &str, path: bool) -> Option<String> {
         let near = |a: [f64; 3], b: [f64; 3]| d2(a, b) < JOIN_TOL && (a[2] - b[2]).abs() < JOIN_TOL;
         if path {
-            let a = self.model().aisles.iter().find(|a| a.name == name)?;
+            if is_via(self.model(), name) {
+                return self.via_partner(name);
+            }
+            let a = path_of(self.model(), name)?;
             let ends = |a: &Aisle| {
                 let n = a.nodes();
                 (n[0].at, n[n.len() - 1].at)
             };
-            let (s, e) = ends(a);
+            let (s, e) = ends(&a);
             return self
                 .model()
                 .aisles
@@ -1983,24 +1977,21 @@ impl Editor {
     /// Junta `name` com o trajeto que o continua ([`Editor::join_partner`]) num trajeto só,
     /// o inverso de dividir: fica o nome, o tipo e as entradas de `name`; o outro some e as
     /// saídas (e as outras entradas) dele passam a este. Um passo de desfazer; devolve o
-    /// nome do que sumiu.
+    /// nome do que sumiu (nas vias, o nome da via única, que é o dos nós das pontas).
     pub fn join_routes(&mut self, name: &str, path: bool) -> Result<String, String> {
+        if path && is_via(self.model(), name) {
+            return self.join_vias(name);
+        }
         let other = self
             .join_partner(name, path)
             .ok_or(tx("godot-path-edit-nenhum_trajeto_comeca_onde_este"))?;
         if path {
-            let mut a = self
-                .model()
-                .aisles
-                .iter()
-                .find(|a| a.name == name)
-                .cloned()
-                .ok_or_else(|| {
-                    fx(
-                        "godot-path-edit-nao_existe_o_caminho",
-                        &[("name", vx(&name))],
-                    )
-                })?;
+            let mut a = path_of(self.model(), name).ok_or_else(|| {
+                fx(
+                    "godot-path-edit-nao_existe_o_caminho",
+                    &[("name", vx(&name))],
+                )
+            })?;
             let mut b = self
                 .model()
                 .aisles
