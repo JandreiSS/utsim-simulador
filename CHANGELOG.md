@@ -6,6 +6,12 @@ seção, com a data da tag.
 
 ## [Não lançado]
 
+## [0.2.0-dev.84] - 2026-12-23
+
+### Novo
+- Relatório completo do estudo, em PDF e HTML, nas 5 línguas. No UTSim 3D fica em **Análise > Relatório do estudo...** e na aba **Relatório** da janela Resultados; na linha de comando, `utsim relatorio`. Traz capa, resumo em uma página em linguagem simples, imagem do modelo, objetos e parâmetros, dados de entrada com a origem de cada distribuição, como a simulação rodou, resultados com intervalo de confiança, ocupação, filas e gargalo, comparação de cenários e avisos. Quem emite escolhe as seções. A que não tem dados fica de fora, e o fim do relatório diz qual e por quê. Os números são os da janela Resultados, e um teste compara as células das duas tabelas (crate nova `utsim-relatorio`; usa a imagem nos relatórios da família v0.29.0).
+- Guia **Da primeira linha ao relatório** (`docs/guias/primeira-linha`), para quem nunca abriu o UTSim: montar uma linha, rodar, ver o gargalo, testar uma mudança e emitir o relatório. O roteiro `g4_guia_primeira_linha.json` segue o guia inteiro na interface e confere cada passo, e `scripts/guia.sh` refaz as figuras, o HTML e o PDF.
+
 ## [0.2.0-dev.83] - 2026-12-22
 
 ### Novo

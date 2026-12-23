@@ -41,6 +41,8 @@ utsim-flow.workspace = true
 utsim-opt.workspace = true
 utsim-pert.workspace = true
 utsim-stats.workspace = true
+# The complete report of the study (the "Relatório" tab, `relatorio`).
+utsim-relatorio.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 ron.workspace = true

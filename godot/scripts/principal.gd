@@ -1907,6 +1907,12 @@ func analysis_action(what: String) -> void:
 				set_status(T("godot-gd-principal-simule_o_modelo_para_ver"))
 				return
 			show_results(not ui.results_open())
+		"relatorio":
+			if results == null:
+				set_status(T("godot-gd-principal-simule_o_modelo_para_ver"))
+				return
+			ui.results_report_tab()
+			show_results(true)
 		"fluxos":
 			if mode != "simular" or playback == null:
 				set_status(T("godot-gd-principal-os_fluxos_de_tokens_aparecem"))
@@ -2004,6 +2010,12 @@ func results_action(what: String) -> void:
 			_sync_panels()
 		"exportar":
 			set_status(ui.results_export())
+		"relatorio":
+			write_report(arg)
+		"relatorio_abrir":
+			var file: String = ui.results_report_file(int(arg))
+			if file != "" and not scripted:
+				OS.shell_open(file)
 		"ligar_amostras":
 			enable_samples_and_rerun()
 		"aplicar_aquecimento":
@@ -2022,6 +2034,55 @@ func results_action(what: String) -> void:
 				var line: String = ui.results_done(done)
 				if line != "":
 					set_status(line))
+
+
+## Writes the report of the study (`pdf`, `html` or `ambos`) with a picture of the model.
+func write_report(format: String) -> void:
+	var picture: PackedByteArray = await model_picture()
+	var d := Time.get_date_dict_from_system()
+	set_status(ui.results_report(format, picture, Vector3i(d["year"], d["month"], d["day"]), model_path.get_file()))
+
+
+## The whole model seen from above, as PNG: the same world without the panels. Empty when
+## nothing is drawn (headless).
+func model_picture() -> PackedByteArray:
+	if DisplayServer.get_name() == "headless" or not cena.info.has("bounds_min"):
+		return PackedByteArray()
+	var view := SubViewport.new()
+	view.name = "ImagemDoRelatorio"
+	view.size = Vector2i(2400, 1350)
+	view.msaa_3d = Viewport.MSAA_4X
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var cam := CameraOrbita.new()
+	view.add_child(cam)
+	cam.current = true
+	cam.frame_box(cena.info["bounds_min"], cena.info["bounds_max"])
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	var img := view.get_texture().get_image()
+	if img != null:
+		img = img.get_region(_picture_region(cam, img.get_size()))
+	view.queue_free()
+	return img.save_png_to_buffer() if img != null else PackedByteArray()
+
+
+## The part of the picture with the model in it: its box as the camera sees it, with a
+## margin for the labels, and never flatter than 5:2.
+func _picture_region(cam: Camera3D, size: Vector2i) -> Rect2i:
+	var a: Vector3 = cena.info["bounds_min"]
+	var b: Vector3 = cena.info["bounds_max"]
+	var r := Rect2(cam.unproject_position(a), Vector2.ZERO)
+	for k in 8:
+		var corner := Vector3(b.x if k & 1 else a.x, b.y if k & 2 else a.y, b.z if k & 4 else a.z)
+		if cam.is_position_behind(corner):
+			return Rect2i(Vector2i.ZERO, size)
+		r = r.expand(cam.unproject_position(corner))
+	r = r.grow(maxf(r.size.x, r.size.y) * 0.1)
+	var missing := r.size.x * 0.4 - r.size.y
+	if missing > 0.0:
+		r = r.grow_individual(0.0, missing / 2.0, 0.0, missing / 2.0)
+	return Rect2i(r).intersection(Rect2i(Vector2i.ZERO, size))
 
 
 ## Writes `warmup` to `run.warmup` of the document ("Aplicar" of the warm-up analysis).

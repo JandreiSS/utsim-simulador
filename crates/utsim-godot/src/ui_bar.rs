@@ -526,6 +526,7 @@ fn menu_analise(
 ) {
     for (text, what) in [
         (tx("godot-ui-bar-resultados"), "resultados"),
+        (tx("godot-ui-bar-relatorio"), "relatorio"),
         (tx("godot-ui-bar-pert_cpm"), "pert_auto"),
         (tx("godot-ui-bar-pert_cpm_da_selecao"), "pert"),
         (tx("godot-ui-bar-pert_cpm_de_ate_dois"), "pert_trecho"),
@@ -534,7 +535,7 @@ fn menu_analise(
         if item(ui, reg, &format!("Analisar_{what}"), text, "", true) {
             out.push(format!("analisar:{what}"));
         }
-        if what == "resultados" {
+        if what == "relatorio" {
             ui.separator();
         }
     }

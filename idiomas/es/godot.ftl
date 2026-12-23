@@ -2303,3 +2303,24 @@ godot-creditos-componentes_nome = Componentes del motor Godot
 godot-creditos-componentes_licenca = varias (en el texto)
 godot-creditos-componentes = Las bibliotecas de terceros incluidas en el motor Godot, con el copyright y la licencia de cada una.
 godot-creditos-sparkplug = La definición de los mensajes Sparkplug B que lee el gemelo digital. El archivo no va en el programa: los tipos siguen sus números de campo.
+
+# Relatório do estudo (aba da janela Resultados)
+godot-ui-results-relatorio = Informe
+godot-ui-bar-relatorio = Informe del estudio...
+godot-relatorio-explica = Un documento con lo que se simuló, los resultados de esta ventana y los avisos, para mostrar a quien no usa UTSim. La sección sin datos queda fuera, y el final del informe dice cuál.
+godot-relatorio-secoes = Secciones
+godot-relatorio-sem_cenarios = (compare en la pestaña Escenarios para incluirla)
+godot-relatorio-autor = Quién firma:
+godot-relatorio-arquivo = Guardar en (sin la extensión):
+godot-relatorio-pdf = Emitir PDF
+godot-relatorio-pdf_dica = Guarda el informe en PDF, para imprimir o enviar
+godot-relatorio-html = Emitir HTML
+godot-relatorio-html_dica = Guarda el informe como página, para abrir en el navegador
+godot-relatorio-ambos = Emitir los dos
+godot-relatorio-ambos_dica = Guarda el PDF y el HTML
+godot-relatorio-abrir = Abrir
+godot-relatorio-abrir_dica = Abre el archivo en el programa del equipo
+godot-relatorio-gravado = Informe guardado en { $arquivos }.
+godot-relatorio-nao_gravou = No se pudo guardar { $path }: { $e }. Si el archivo está abierto en otro programa, ciérrelo y emita de nuevo.
+godot-relatorio-sem_arquivo = Escriba dónde guardar el informe.
+godot-relatorio-sem_secao = Elija al menos una sección.

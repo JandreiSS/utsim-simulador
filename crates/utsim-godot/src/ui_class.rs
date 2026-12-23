@@ -938,6 +938,49 @@ impl UtsimUi {
         self.host.results_open
     }
 
+    /// Shows the "Relatório" tab the next time the window is drawn.
+    #[func]
+    fn results_report_tab(&mut self) {
+        self.host.results_mem.tab = ui_results::ABA_RELATORIO;
+        self.host.invalidate();
+    }
+
+    /// Writes the report of the study (`formato`: `pdf`, `html` or `ambos`) with the picture
+    /// of the model (PNG bytes, or empty) and the date; the status line.
+    #[func]
+    fn results_report(
+        &mut self,
+        formato: GString,
+        imagem: PackedByteArray,
+        data: Vector3i,
+        modelo: GString,
+    ) -> GString {
+        let pedido = crate::relatorio::Pedido {
+            formato: formato.to_string(),
+            imagem: imagem.to_vec(),
+            data: (data.x, data.y.max(1) as u32, data.z.max(1) as u32),
+            modelo: modelo.to_string(),
+        };
+        let host = &mut self.host;
+        let Some(v) = host.results.as_ref() else {
+            return GString::new();
+        };
+        let line = crate::relatorio::emitir(v, &mut host.results_mem, &pedido);
+        host.invalidate();
+        GString::from(line.as_str())
+    }
+
+    /// The `k`-th file of the last report written, or `""`.
+    #[func]
+    fn results_report_file(&self, k: i64) -> GString {
+        let gravados = &self.host.results_mem.relatorio.gravados;
+        let path = usize::try_from(k).ok().and_then(|k| gravados.get(k));
+        GString::from(
+            path.map_or(String::new(), |p| p.display().to_string())
+                .as_str(),
+        )
+    }
+
     /// The run of a button of the window (`aquecimento`, `mais`, `little`,
     /// `gargalo_movel`, `cenarios`, `otimizacao`) with what its form holds, or `null` with
     /// the reason in [`Self::results_error`] (shown under the button too).

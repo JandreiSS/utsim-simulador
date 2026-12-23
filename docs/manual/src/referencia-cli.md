@@ -11,6 +11,7 @@ O programa se chama `utsim`. Todos os comandos aceitam `--help`. Códigos de sa�
 | `utsim cena` | grava a cena 3D para outros motores | [3D realista](visual-3d.md) |
 | `utsim fit` | ajusta distribuições a dados | [Ajuste de distribuições](ajuste-de-distribuicoes.md) |
 | `utsim dados` | ajusta os campos do modelo alimentados por dados reais e gera os relatórios | [Dados reais e ajuste automático](dados-reais.md) |
+| `utsim relatorio` | relatório completo do estudo, em PDF e HTML | [Resultados](resultados.md#o-relatório-completo-do-estudo) |
 | `utsim experiment` | compara cenários | [Experimentos e otimização](experimentos-e-otimizacao.md) |
 | `utsim otimizar` | procura os melhores parâmetros | [Experimentos e otimização](experimentos-e-otimizacao.md) |
 | `utsim emular` | emula em tempo real com OPC UA | [Emulação OPC UA](emulacao-opcua.md) |
@@ -46,6 +47,7 @@ utsim replay examples/mm1.ron --out replay.json
 utsim fit examples/dados/tempos_atendimento.csv --html relatorio.html
 utsim dados examples/dados_reais.ron --relatorio relatorios_dados
 utsim experiment examples/experimento_mm1.ron
+utsim relatorio examples/tutorial_02_linha.ron --cenarios examples/experimento_tutorial_02.ron --autor "Ana"
 utsim otimizar examples/otimizacao_servidores.ron --html relatorio.html
 utsim emular examples/linha_com_bloqueio.ron --velocidade 10
 utsim gemeo examples/gemeo/linha.ron --gravar gravacoes --painel 8080

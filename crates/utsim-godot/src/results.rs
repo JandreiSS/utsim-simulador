@@ -484,7 +484,7 @@ pub fn scenarios(r: &ExperimentResult) -> Value {
             json!({"metric": m, "values": values, "differences": diffs})
         })
         .collect();
-    json!({"scenarios": names, "rows": rows})
+    json!({"scenarios": names, "rows": rows, "per_replication": crate::relatorio::por_replicacao(r)})
 }
 
 /// The optimisation form of the panel.

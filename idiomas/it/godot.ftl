@@ -2306,3 +2306,24 @@ godot-creditos-componentes_nome = Componenti del motore Godot
 godot-creditos-componentes_licenca = diverse (nel testo)
 godot-creditos-componentes = Le librerie di terzi incluse nel motore Godot, con il copyright e la licenza di ciascuna.
 godot-creditos-sparkplug = La definizione dei messaggi Sparkplug B che il gemello digitale legge. Il file non fa parte del programma: i tipi seguono i suoi numeri di campo.
+
+# Relatório do estudo (aba da janela Resultados)
+godot-ui-results-relatorio = Rapporto
+godot-ui-bar-relatorio = Rapporto dello studio...
+godot-relatorio-explica = Un documento con ciò che è stato simulato, i risultati di questa finestra e gli avvisi, da mostrare a chi non usa UTSim. La sezione senza dati resta fuori, e la fine del rapporto dice quale.
+godot-relatorio-secoes = Sezioni
+godot-relatorio-sem_cenarios = (confronta nella scheda Scenari per includerla)
+godot-relatorio-autor = Chi firma:
+godot-relatorio-arquivo = Salva in (senza estensione):
+godot-relatorio-pdf = Emetti PDF
+godot-relatorio-pdf_dica = Salva il rapporto in PDF, da stampare o inviare
+godot-relatorio-html = Emetti HTML
+godot-relatorio-html_dica = Salva il rapporto come pagina, da aprire nel browser
+godot-relatorio-ambos = Emetti entrambi
+godot-relatorio-ambos_dica = Salva il PDF e l'HTML
+godot-relatorio-abrir = Apri
+godot-relatorio-abrir_dica = Apre il file nel programma del computer
+godot-relatorio-gravado = Rapporto salvato in { $arquivos }.
+godot-relatorio-nao_gravou = Impossibile salvare { $path }: { $e }. Se il file è aperto in un altro programma, chiudilo ed emetti di nuovo.
+godot-relatorio-sem_arquivo = Scrivi dove salvare il rapporto.
+godot-relatorio-sem_secao = Scegli almeno una sezione.

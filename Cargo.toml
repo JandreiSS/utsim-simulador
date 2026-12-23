@@ -14,6 +14,7 @@ default-members = [
     "crates/utsim-env",
     "crates/utsim-look",
     "crates/utsim-opt",
+    "crates/utsim-relatorio",
     "crates/utsim-twin",
     "crates/utsim-web",
 ]
@@ -59,6 +60,7 @@ utsim-cad = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.26.0
 utsim-doe = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.26.0" }
 utsim-diagram = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.26.0" }
 utsim-dash = { path = "crates/utsim-dash" }
+utsim-relatorio = { path = "crates/utsim-relatorio" }
 utsim-nav = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.26.0" }
 utsim-exposicao = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.26.0" }
 utsim-ferramentas = { git = "https://github.com/JandreiSS/utsim-familia", tag = "v0.26.0" }

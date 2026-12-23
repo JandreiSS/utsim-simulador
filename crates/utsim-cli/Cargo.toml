@@ -28,6 +28,10 @@ utsim-dash.workspace = true
 utsim-twin.workspace = true
 utsim-cad.workspace = true
 utsim-linhas.workspace = true
+utsim-relatorio.workspace = true
+utsim-idiomas = { workspace = true, default-features = false }
+# The date of the report (local time).
+chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

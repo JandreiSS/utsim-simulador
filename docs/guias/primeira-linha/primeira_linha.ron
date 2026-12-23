@@ -1,0 +1,18 @@
+// O modelo do guia "Da primeira linha ao relatório" (docs/guias/primeira-linha).
+// Tempos em minutos: um turno de 8 horas (480 min).
+Model(
+    name: "Minha primeira linha",
+    run: (stop_time: 480.0),
+    objects: [
+        (name: "chegada", kind: Source(interarrival: Exp(mean: 4.0)), position: (-10.0, 0.0, 0.0)),
+        (name: "fila_corte", kind: Queue(), position: (-6.0, 0.0, 0.0)),
+        (name: "corte", kind: Processor(process: Exp(mean: 3.0)), position: (-2.0, 0.0, 0.0)),
+        (name: "fila_furacao", kind: Queue(), position: (2.0, 0.0, 0.0)),
+        (name: "furacao", kind: Processor(process: Exp(mean: 5.0)), position: (6.0, 0.0, 0.0)),
+        (name: "saida", kind: Sink, position: (10.0, 0.0, 0.0)),
+    ],
+    connections: [
+        ("chegada", "fila_corte"), ("fila_corte", "corte"), ("corte", "fila_furacao"),
+        ("fila_furacao", "furacao"), ("furacao", "saida"),
+    ],
+)

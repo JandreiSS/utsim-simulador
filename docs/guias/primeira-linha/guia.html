@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTSim 3D: da primeira linha ao relatório</title>
+<style>
+@page { size: A4; margin: 16mm 16mm 15mm; }
+* { box-sizing: border-box; }
+body { font: 11pt/1.45 "Segoe UI", system-ui, sans-serif; color: #1c2330; background: #fff; max-width: 178mm; margin: 0 auto; padding: 0; }
+h1 { font-size: 24pt; line-height: 1.15; margin: 0 0 2mm; }
+h2 { font-size: 15pt; margin: 8mm 0 2mm; padding-top: 2mm; border-top: 2px solid #D9A514; break-after: avoid; }
+p { margin: 0 0 2.5mm; }
+.sub { color: #55607a; font-size: 12pt; margin-bottom: 5mm; }
+ol, ul { margin: 0 0 3mm; padding-left: 7mm; }
+li { margin-bottom: 1.2mm; }
+figure { margin: 3mm 0; break-inside: avoid; }
+figure img { display: block; max-width: 100%; border-radius: 3px; }
+.ver { background: #eaf6ee; border-left: 4px solid #2f8f4e; padding: 2mm 3mm; margin: 2mm 0 3mm; break-inside: avoid; }
+.nota { background: #f2f4f9; border-left: 4px solid #8a95ad; padding: 2mm 3mm; margin: 2mm 0 3mm; break-inside: avoid; }
+.n { display: inline-block; min-width: 5mm; height: 5mm; line-height: 5mm; border-radius: 50%; background: #ff8a1f; color: #000; text-align: center; font-size: 9pt; font-weight: 600; }
+.pagina { break-before: page; border-top: 0; margin-top: 0; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; }
+th, td { border: 1px solid #b9c1d1; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef2fb; font-size: 10pt; }
+.linhas td { height: 10.5mm; }
+.caixa { border: 1px solid #b9c1d1; height: 27mm; margin: 1mm 0 4mm; }
+.junto { break-inside: avoid; }
+code { font: 10pt Consolas, monospace; background: #f2f4f9; padding: 0 1mm; }
+@media screen { body { padding: 10mm 5mm; } }
+</style>
+</head>
+<body>
+
+<h1>Da primeira linha ao relatório</h1>
+<p class="sub">Guia do UTSim 3D para quem nunca abriu o programa</p>
+
+<p>Você vai montar uma linha com duas máquinas, um corte e uma furação, e descobrir qual delas segura a produção. Ao terminar, você terá:</p>
+<ul>
+<li>montado a linha com o mouse e escrito o tempo de cada máquina;</li>
+<li>rodado dez turnos de 8 horas em poucos segundos;</li>
+<li>achado o <strong>gargalo</strong>, a máquina que limita a produção;</li>
+<li>testado uma segunda furadeira sem comprar nada;</li>
+<li>emitido um relatório para mostrar a outra pessoa.</li>
+</ul>
+<p>Use os mesmos nomes e números daqui, para comparar a sua tela com as figuras. Os números em laranja nas figuras são os dos passos. Errou? <strong>Ctrl+Z</strong> desfaz.</p>
+
+<h2>1. Conheça a tela</h2>
+<ol>
+<li>Abra o UTSim 3D e clique em <strong>Novo</strong> <span class="n">1</span>.</li>
+</ol>
+<figure><img src="imagens/1_vazio.png" alt="A tela do UTSim 3D com um modelo vazio"></figure>
+<p>À esquerda fica a <strong>Biblioteca de objetos</strong> <span class="n">2</span>, com as peças para montar. No meio, o chão da fábrica <span class="n">3</span>. À direita, as <strong>propriedades</strong> do que estiver selecionado <span class="n">4</span>.</p>
+<p class="nota">Para mover a vista, gire a roda do mouse (aproxima) e arraste com o botão direito (gira). A tecla <strong>Home</strong> mostra tudo de novo.</p>
+
+<h2>2. Ponha os objetos no chão</h2>
+<ol>
+<li>Arraste a <strong>Fonte</strong> <span class="n">1</span> para o lado esquerdo do chão e solte. É por ela que as peças chegam.</li>
+<li>No painel da direita, troque o <strong>Nome</strong> <span class="n">2</span> para <strong>chegada</strong> e aperte Enter.</li>
+<li>Faça o mesmo com os outros cinco, da esquerda para a direita, deixando um ou dois quadrados livres entre eles:</li>
+</ol>
+<table>
+<tr><th style="width:26%">Arraste</th><th style="width:26%">Nome</th><th>O que faz</th></tr>
+<tr><td>Fila</td><td>fila_corte</td><td>onde as peças esperam o corte</td></tr>
+<tr><td>Processador</td><td>corte</td><td>a primeira máquina</td></tr>
+<tr><td>Fila</td><td>fila_furacao</td><td>onde as peças esperam a furação</td></tr>
+<tr><td>Processador</td><td>furacao</td><td>a segunda máquina</td></tr>
+<tr><td>Saída</td><td>saida (já vem com esse nome)</td><td>onde as peças prontas são contadas</td></tr>
+</table>
+<figure><img src="imagens/2_nome.png" alt="A Biblioteca e o campo Nome no painel"></figure>
+<p class="ver"><strong>Você deve ver:</strong> seis objetos em linha. Na lista da esquerda, os nomes ficam em vermelho porque os objetos ainda não estão ligados. É o próximo passo.</p>
+
+<h2>3. Ligue um objeto no outro</h2>
+<p>Cada objeto tem uma bolinha verde à direita, por onde a peça sai, e uma azul à esquerda, por onde ela entra.</p>
+<ol>
+<li>Aperte o botão do mouse na bolinha verde da <strong>chegada</strong> <span class="n">1</span>, arraste até a <strong>fila_corte</strong> <span class="n">2</span> e solte.</li>
+<li>Continue na ordem: fila_corte, corte, fila_furacao, furacao, saida.</li>
+</ol>
+<figure><img src="imagens/3_ligados.png" alt="Os seis objetos ligados por setas"></figure>
+<p class="ver"><strong>Você deve ver:</strong> cinco setas, uma entre cada objeto e o seguinte, e nenhum aviso.</p>
+
+<h2>4. Escreva os tempos</h2>
+<p>Neste guia todos os tempos são em <strong>minutos</strong>. O programa não pergunta a unidade: basta usar a mesma em tudo.</p>
+<ol>
+<li>Clique na <strong>chegada</strong>. Em "Tempo entre chegadas", escreva <strong>4</strong> na média e aperte Enter. Chega uma peça a cada 4 minutos, em média.</li>
+<li>Clique no <strong>corte</strong>. Em "Tempo de processamento" <span class="n">1</span>, troque <strong>Constante</strong> por <strong>Exponencial</strong>, escreva <strong>3</strong> na média <span class="n">2</span> e aperte Enter.</li>
+<li>Clique na <strong>furacao</strong> e faça igual, com média <strong>5</strong>.</li>
+</ol>
+<figure><img src="imagens/4_tempos.png" alt="O tempo de processamento da furação no painel"></figure>
+<p class="nota"><strong>Por que Exponencial?</strong> Na fábrica, uma peça nunca leva exatamente o mesmo tempo que a outra. Com "Exponencial" o tempo varia em torno da média, e é essa variação que cria as filas. Quando tiver tempos medidos, o programa acha sozinho a forma certa.</p>
+
+<h2>5. Rode o turno</h2>
+<ol>
+<li>Clique num lugar vazio do chão. O painel da direita passa a mostrar o modelo.</li>
+<li>Em "Nome do modelo" <span class="n">1</span>, escreva <strong>Minha primeira linha</strong> e aperte Enter.</li>
+<li>Em "Tempo de simulação" <span class="n">2</span>, escreva <strong>480</strong> (8 horas em minutos) e aperte Enter.</li>
+<li>Clique em <strong>Salvar</strong> <span class="n">3</span>, escolha a pasta e dê o nome <strong>primeira_linha</strong>.</li>
+<li>Clique em <strong>Executar</strong> <span class="n">4</span>. O programa roda cinco turnos e mostra o primeiro.</li>
+</ol>
+<figure><img src="imagens/5_modelo.png" alt="Nome e tempo de simulação no painel do modelo"></figure>
+<ol start="6">
+<li>À esquerda, em "Replicações" <span class="n">1</span>, troque 5 por <strong>10</strong> e clique em <strong>Executar de novo</strong> <span class="n">2</span>. Agora são dez turnos parecidos, cada um com a sua sorte. Com mais turnos, a média fica mais certa.</li>
+</ol>
+<figure><img src="imagens/6_rodando.png" alt="A linha rodando, com peças esperando a furação"></figure>
+<p class="ver"><strong>Você deve ver:</strong> as peças andando pela linha e se juntando na <strong>fila_furacao</strong>. Arraste a barra de baixo para ir a outro momento do turno.</p>
+
+<h2>6. Ache o gargalo</h2>
+<ol>
+<li>Clique em <strong>Resultados</strong> <span class="n">1</span>.</li>
+</ol>
+<figure><img src="imagens/7_gargalo.png" alt="A janela Resultados com o gargalo marcado"></figure>
+<p class="ver"><strong>Você deve ver:</strong> a <strong>furacao</strong> marcada como gargalo <span class="n">2</span>, ocupada cerca de 94% do tempo, e 89.5 peças prontas por turno.</p>
+<p>Leia "89.5 ± 6.044" assim: em média saem 89.5 peças por turno, e a média verdadeira deve estar no máximo 6 peças para cima ou para baixo. A furação leva 5 minutos e chega uma peça a cada 4: ela não dá conta, e a fila cresce o turno inteiro.</p>
+
+<h2>7. Teste uma mudança</h2>
+<p>E se houvesse duas furadeiras?</p>
+<ol>
+<li>Na janela Resultados, clique na aba <strong>Cenários</strong> <span class="n">1</span>.</li>
+<li>Na caixa grande <span class="n">2</span>, escreva estas duas linhas:<br><code>[duas furadeiras]</code><br><code>furacao.capacity = 2</code></li>
+<li>Em "Medidas" <span class="n">3</span>, escreva <code>saida.input, fila_furacao.content.mean</code>. São as peças prontas e o tamanho médio da fila da furação.</li>
+<li>Em "Replicações", escreva <strong>10</strong> e clique em <strong>Comparar</strong> <span class="n">4</span>.</li>
+</ol>
+<figure><img src="imagens/8_cenarios.png" alt="A comparação entre a linha atual e a linha com duas furadeiras"></figure>
+<p class="ver"><strong>Você deve ver:</strong> duas colunas. Com duas furadeiras, as peças prontas passam de 89.5 para 118 por turno, e a fila média cai de 13 para menos de 1 peça.</p>
+<p class="nota">O número com o <strong>Δ</strong> é a diferença entre os dois. Em amarelo, a diferença é maior que a sorte. Em cinza, pode ser só sorte: aí vale rodar mais replicações antes de decidir.</p>
+
+<h2>8. Emita o relatório</h2>
+<ol>
+<li>Clique na aba <strong>Relatório</strong> <span class="n">1</span>. Deixe todas as seções marcadas.</li>
+<li>Escreva o seu nome em "Quem assina" <span class="n">2</span>.</li>
+<li>Clique em <strong>Emitir PDF</strong> <span class="n">3</span> e depois em <strong>Abrir</strong> <span class="n">4</span>.</li>
+</ol>
+<figure><img src="imagens/9_relatorio.png" alt="A aba Relatório com o arquivo gravado"></figure>
+<p class="ver"><strong>Você deve ver:</strong> um PDF com capa. A página do resumo diz, em poucas frases, o que foi simulado, quantas peças saem e onde está o gargalo.</p>
+<figure><img src="imagens/10_resumo.png" alt="A página de resumo do relatório" style="width:95mm"></figure>
+<p class="nota">O relatório termina com <strong>Avisos e limites</strong>. Leia antes de mostrar a alguém: ele diz, por exemplo, que a fila da furação ainda crescia quando o turno acabou.</p>
+<p>Junto com este guia vem a pasta <strong>exemplos</strong>, com o arquivo <strong>primeira_linha.ron</strong>. É a linha já pronta: abra por <strong>Abrir...</strong> se quiser começar do passo 5.</p>
+
+<h2 class="pagina">Para quem está testando</h2>
+<p>Anote enquanto usa, mesmo o que parecer pequeno. Não há resposta errada: se você travou, é o programa que precisa melhorar.</p>
+<table>
+<tr><th style="width:50%">Nome e função</th><th>Data</th></tr>
+<tr class="linhas"><td></td><td></td></tr>
+</table>
+<p><strong>Onde travei</strong></p>
+<table class="linhas">
+<tr><th style="width:18%">Passo (1 a 8)</th><th style="width:41%">O que eu tentei fazer</th><th>O que aconteceu</th></tr>
+<tr><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td></tr>
+</table>
+<p><strong>O que não fez sentido</strong> (palavras, botões, símbolos, ordem das coisas)</p>
+<div class="caixa"></div>
+<p><strong>O que faltou</strong> para eu usar isto no meu trabalho</p>
+<div class="caixa"></div>
+<p><strong>Cheguei ao relatório?</strong> &nbsp; ☐ sim, sozinho &nbsp;&nbsp; ☐ sim, com ajuda &nbsp;&nbsp; ☐ não, parei no passo ____</p>
+
+</body>
+</html>

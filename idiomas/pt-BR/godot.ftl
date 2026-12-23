@@ -2303,3 +2303,24 @@ godot-creditos-componentes_nome = Componentes do motor Godot
 godot-creditos-componentes_licenca = várias (no texto)
 godot-creditos-componentes = As bibliotecas de terceiros que vão dentro do motor Godot, com o copyright e a licença de cada uma.
 godot-creditos-sparkplug = A definição das mensagens Sparkplug B que o gêmeo digital lê. O arquivo não vai no programa: os tipos seguem os números de campo dele.
+
+# Relatório do estudo (aba da janela Resultados)
+godot-ui-results-relatorio = Relatório
+godot-ui-bar-relatorio = Relatório do estudo...
+godot-relatorio-explica = Um documento com o que foi simulado, os resultados desta janela e os avisos, para mostrar a quem não usa o UTSim. A seção sem dados fica de fora, e o fim do relatório diz qual.
+godot-relatorio-secoes = Seções
+godot-relatorio-sem_cenarios = (compare na aba Cenários para entrar)
+godot-relatorio-autor = Quem assina:
+godot-relatorio-arquivo = Gravar em (sem a extensão):
+godot-relatorio-pdf = Emitir PDF
+godot-relatorio-pdf_dica = Grava o relatório em PDF, para imprimir ou mandar
+godot-relatorio-html = Emitir HTML
+godot-relatorio-html_dica = Grava o relatório como página, para abrir no navegador
+godot-relatorio-ambos = Emitir os dois
+godot-relatorio-ambos_dica = Grava o PDF e o HTML
+godot-relatorio-abrir = Abrir
+godot-relatorio-abrir_dica = Abre o arquivo no programa do computador
+godot-relatorio-gravado = Relatório gravado em { $arquivos }.
+godot-relatorio-nao_gravou = Não deu para gravar { $path }: { $e }. Se o arquivo está aberto noutro programa, feche-o e emita de novo.
+godot-relatorio-sem_arquivo = Escreva onde gravar o relatório.
+godot-relatorio-sem_secao = Escolha ao menos uma seção.

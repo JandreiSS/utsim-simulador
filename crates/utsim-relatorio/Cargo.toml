@@ -1,0 +1,18 @@
+[package]
+name = "utsim-relatorio"
+description = "The complete report of a simulation study (HTML and PDF), the same from UTSim 3D and from the command line"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+utsim-core.workspace = true
+utsim-model.workspace = true
+utsim-edit.workspace = true
+utsim-stats.workspace = true
+utsim-ferramentas.workspace = true
+# The texts in five languages: `relatorio.ftl`, and the names of the screens (`godot.ftl`).
+utsim-idiomas = { workspace = true, default-features = false }
+serde_json.workspace = true
+# Turns a picture with transparency into the plain RGB the report embeds.
+png = "=0.18.1"

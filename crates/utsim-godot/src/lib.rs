@@ -71,6 +71,7 @@ pub mod playback;
 pub mod preferencias;
 /// What UTSim Qualidade recorded for a node, read only (the node's Qualidade tab).
 pub mod qualidade_no;
+pub mod relatorio;
 pub mod relogio;
 pub mod results;
 pub mod schema;

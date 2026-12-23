@@ -47,13 +47,16 @@ use crate::results::{self, OptForm, RunOutput};
 use crate::ui_props::{named, named_list, named_toggle};
 
 /// The keys (`godot.ftl`) of the tabs, in order.
-pub const TABS: [&str; 5] = [
+pub const TABS: [&str; 6] = [
     "godot-ui-results-resumo",
     "godot-ui-results-graficos",
     "godot-ui-results-analise",
     "godot-ui-results-cenarios",
     "godot-ui-results-otimizacao",
+    "godot-ui-results-relatorio",
 ];
+/// The report tab, for the menu Analisar.
+pub const ABA_RELATORIO: usize = 5;
 /// The charts of "Gráficos": id (for `choose_chart`) and the key of the label.
 pub const CHARTS: [(&str, &str); 4] = [
     ("ocupacao", "godot-ui-results-ocupacao"),
@@ -89,20 +92,8 @@ const FAINT: Color32 = Color32::from_rgba_premultiplied(54, 69, 92, 150);
 
 /// A number with about four significant digits, no trailing zeros (`-` when not finite).
 pub fn num(x: f64) -> String {
-    if !x.is_finite() {
-        return "-".into();
-    }
-    if x == 0.0 {
-        return "0".into();
-    }
-    let digits = (3 - x.abs().log10().floor() as i32).clamp(0, 6) as usize;
-    let s = format!("{x:.digits$}");
-    let s = if s.contains('.') {
-        s.trim_end_matches('0').trim_end_matches('.').to_owned()
-    } else {
-        s
-    };
-    if s == "-0" { "0".into() } else { s }
+    // One formatting for the screen and the report.
+    utsim_relatorio::numero(x)
 }
 
 fn f(v: &Value) -> Option<f64> {
@@ -226,6 +217,7 @@ pub struct ResultsMemory {
     pub op_budget: String,
     pub op: Option<Value>,
     pub op_error: String,
+    pub relatorio: crate::relatorio::Memoria,
 }
 
 impl Default for ResultsMemory {
@@ -261,6 +253,7 @@ impl Default for ResultsMemory {
             op_budget: "50".into(),
             op: None,
             op_error: String::new(),
+            relatorio: Default::default(),
         }
     }
 }
@@ -274,6 +267,7 @@ impl ResultsMemory {
         if self.export_dir.trim().is_empty() {
             self.export_dir = export_dir.to_owned();
         }
+        self.relatorio.novo_resultado(export_dir);
         if !v.objects.contains(&self.object) {
             self.object = v
                 .bottleneck()
@@ -541,6 +535,7 @@ pub fn done(kind: &str, data: Option<&Value>, v: &ResultsView, mem: &mut Results
         }
         "cenarios" => {
             mem.sc = Some(d.clone());
+            mem.relatorio.modelo_dos_cenarios = Some(Box::new(v.run.model.clone()));
             fx(
                 "godot-ui-results-cenario_s_comparados",
                 &[("n", vx(&d["scenarios"].as_array().map_or(0, Vec::len)))],
@@ -881,7 +876,8 @@ pub fn show(
                 1 => charts_tab(ui, v, mem, reg, out),
                 2 => analysis_tab(ui, v, mem, reg, out),
                 3 => scenarios_tab(ui, v, mem, reg, out),
-                _ => optimize_tab(ui, v, mem, reg, out),
+                4 => optimize_tab(ui, v, mem, reg, out),
+                _ => crate::relatorio::aba(ui, v, mem, reg, out),
             }
             ui.add_space(8.0);
         });

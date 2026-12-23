@@ -224,6 +224,33 @@ No aplicativo de mesa, o fim da aba Resumo tem a pasta de exportação (por padr
 
 Na interface 3D o botão **Resultados** (ou o menu **Analisar**) abre a mesma janela sobre a vista, com cinco abas: **Resumo** (cartões com as replicações, o tempo de parada, o gargalo geral e o do turno e as saídas; a tabela por objeto com os números alinhados à direita, linhas alternadas e o gargalo destacado em amarelo; e a exportação em CSV), **Gráficos** (ocupação, estados, série temporal e histograma, com a legenda e o nome do eixo acima do gráfico), **Análise** (aquecimento, replicações necessárias com **Rodar mais**, lei de Little e gargalo móvel), **Cenários** e **Otimização**. Cada rodada pedida pela janela vai para a barra de status, com o progresso e **Cancelar**. **Fechar** volta à cena; aberta no Editar, a janela esconde o painel de propriedades enquanto está aberta.
 
+### O relatório completo do estudo
+
+O relatório junta num documento só o que foi simulado e o que deu, para mostrar a quem não usa o UTSim. No UTSim 3D, rode o modelo e escolha **Análise > Relatório do estudo...**, ou a aba **Relatório** da janela Resultados. Marque as seções, escreva quem assina e onde gravar, e clique em **Emitir PDF**, **Emitir HTML** ou **Emitir os dois**. Depois, **Abrir** mostra o arquivo.
+
+| Seção | O que traz |
+|---|---|
+| Resumo em uma página | o que foi simulado, quantos itens saíram, o gargalo e a maior fila, em linguagem simples |
+| Imagem do modelo | a vista 3D do modelo inteiro |
+| Objetos e parâmetros | cada objeto e os valores com que rodou |
+| Dados de entrada e distribuições | cada distribuição, a média e se veio de dados observados ou foi digitada |
+| Como a simulação rodou | replicações, tempo simulado, aquecimento, semente e nível de confiança |
+| Resultados por objeto | a mesma tabela da aba Resumo, com o intervalo de confiança |
+| Ocupação, filas e gargalo | dois gráficos e o tempo de cada recurso por estado |
+| Comparação de cenários | os cenários da aba Cenários, com a diferença para o primeiro |
+| Avisos e limites | o que pode enganar: poucas replicações, resultado impreciso, recurso no limite, fila que ainda cresce, sem aquecimento, tempos todos constantes |
+
+Uma seção sem dados fica de fora, e o fim do relatório lista as que saíram e o motivo. O relatório sai na língua da interface. Os números são os da janela: a mesma rodada e o mesmo arredondamento. Os cenários só entram quando foram comparados com o modelo que está na janela.
+
+Na linha de comando, `utsim relatorio` roda o modelo e grava o PDF ao lado dele:
+
+```bash
+utsim relatorio examples/tutorial_02_linha.ron --cenarios examples/experimento_tutorial_02.ron --autor "Ana"
+utsim relatorio examples/mm1.ron --html mm1.html --secoes resumo,resultados,avisos --idioma en
+```
+
+A imagem do modelo só sai pela linha de comando com `--imagem modelo.png`.
+
 ### Painel ao vivo no Simular
 
 Durante a reprodução, clique num objeto da cena para abrir no canto inferior direito o painel com os números dele **no instante mostrado**: eles acompanham o relógio, também com a reprodução pausada ou quando você volta no tempo. Num processo aparecem os itens em processamento agora e os que esperam na fila da frente, as entradas, os já processados, os rejeitados para descarte (que chegaram a uma saída com `sink_role: Scrap`) e para retrabalho (que chegaram a um posto com `rework`), contados na chegada, mesmo quando a peça passa antes por uma fila ou por um transporte. Se o modelo tem inspeção ou retrabalho mas nenhuma saída marcada como refugo, a linha do descarte pede para marcar a saída de refugo, o ciclo médio (tempo no processo), a espera média na fila e as frações de tempo ocupado, ocioso, bloqueado, parado (quebra, reparo ou manutenção) e em setup. Numa fila aparecem o conteúdo agora, médio e máximo e a espera média; numa saída, o total recebido, a vazão e o tempo médio no sistema; num veículo, a utilização, as viagens, os itens transportados e o tempo viajando carregado e vazio; numa pessoa, também o tempo trabalhando num posto, o descanso, as pausas e a fadiga média e máxima (essa só do fim da replicação, porque a fadiga não fica no registro da reprodução). Embaixo ficam um gráfico do WIP e da fila do início até o instante e uma barra dos estados com as cores da cena.

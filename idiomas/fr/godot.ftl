@@ -2306,3 +2306,24 @@ godot-creditos-componentes_nome = Composants du moteur Godot
 godot-creditos-componentes_licenca = plusieurs (dans le texte)
 godot-creditos-componentes = Les bibliothèques tierces incluses dans le moteur Godot, avec le copyright et la licence de chacune.
 godot-creditos-sparkplug = La définition des messages Sparkplug B que lit le jumeau numérique. Le fichier ne fait pas partie du programme : les types suivent ses numéros de champ.
+
+# Relatório do estudo (aba da janela Resultados)
+godot-ui-results-relatorio = Rapport
+godot-ui-bar-relatorio = Rapport de l'étude...
+godot-relatorio-explica = Un document avec ce qui a été simulé, les résultats de cette fenêtre et les avertissements, pour les personnes qui n'utilisent pas UTSim. Une section sans données est laissée de côté, et la fin du rapport dit laquelle.
+godot-relatorio-secoes = Sections
+godot-relatorio-sem_cenarios = (comparez dans l'onglet Scénarios pour l'inclure)
+godot-relatorio-autor = Signé par :
+godot-relatorio-arquivo = Enregistrer dans (sans l'extension) :
+godot-relatorio-pdf = Émettre le PDF
+godot-relatorio-pdf_dica = Enregistre le rapport en PDF, à imprimer ou à envoyer
+godot-relatorio-html = Émettre le HTML
+godot-relatorio-html_dica = Enregistre le rapport comme page, à ouvrir dans le navigateur
+godot-relatorio-ambos = Émettre les deux
+godot-relatorio-ambos_dica = Enregistre le PDF et le HTML
+godot-relatorio-abrir = Ouvrir
+godot-relatorio-abrir_dica = Ouvre le fichier dans le programme de l'ordinateur
+godot-relatorio-gravado = Rapport enregistré dans { $arquivos }.
+godot-relatorio-nao_gravou = Impossible d'enregistrer { $path } : { $e }. Si le fichier est ouvert dans un autre programme, fermez-le et émettez à nouveau.
+godot-relatorio-sem_arquivo = Indiquez où enregistrer le rapport.
+godot-relatorio-sem_secao = Choisissez au moins une section.

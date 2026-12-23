@@ -2303,3 +2303,24 @@ godot-creditos-componentes_nome = Components of the Godot engine
 godot-creditos-componentes_licenca = several (in the text)
 godot-creditos-componentes = The third-party libraries inside the Godot engine, with the copyright and licence of each one.
 godot-creditos-sparkplug = The definition of the Sparkplug B messages the digital twin reads. The file is not part of the program: the types follow its field numbers.
+
+# Relatório do estudo (aba da janela Resultados)
+godot-ui-results-relatorio = Report
+godot-ui-bar-relatorio = Study report...
+godot-relatorio-explica = A document with what was simulated, the results in this window and the warnings, to show to people who do not use UTSim. A section without data is left out, and the end of the report says which.
+godot-relatorio-secoes = Sections
+godot-relatorio-sem_cenarios = (compare in the Scenarios tab to include it)
+godot-relatorio-autor = Signed by:
+godot-relatorio-arquivo = Write to (without the extension):
+godot-relatorio-pdf = Issue PDF
+godot-relatorio-pdf_dica = Writes the report as PDF, to print or send
+godot-relatorio-html = Issue HTML
+godot-relatorio-html_dica = Writes the report as a page, to open in the browser
+godot-relatorio-ambos = Issue both
+godot-relatorio-ambos_dica = Writes the PDF and the HTML
+godot-relatorio-abrir = Open
+godot-relatorio-abrir_dica = Opens the file in the computer's program
+godot-relatorio-gravado = Report written to { $arquivos }.
+godot-relatorio-nao_gravou = Could not write { $path }: { $e }. If the file is open in another program, close it and issue again.
+godot-relatorio-sem_arquivo = Write where to save the report.
+godot-relatorio-sem_secao = Choose at least one section.

@@ -21,6 +21,7 @@ mod planta;
 mod prever;
 mod qualidade;
 mod rede;
+mod relatorio;
 mod replay;
 mod tempos;
 
@@ -282,6 +283,8 @@ enum Cmd {
         #[arg(long = "raia", value_name = "OBJETO=NOME")]
         raias: Vec<String>,
     },
+    /// Relatório completo do estudo em PDF e HTML: o que foi simulado, resultados, gargalo e avisos
+    Relatorio(relatorio::Args),
     /// Compara cenários de um arquivo de experimento
     Experiment {
         file: PathBuf,
@@ -717,6 +720,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             compare: comparar,
             lanes: raias,
         })?,
+        Cmd::Relatorio(args) => relatorio::run(args)?,
         Cmd::Experiment { file, json } => experiment::run(&file, json.as_deref())?,
         Cmd::Planta {
             arquivo,
