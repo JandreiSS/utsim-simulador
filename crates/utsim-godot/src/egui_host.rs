@@ -67,6 +67,11 @@ pub struct Host {
     /// The preferences of this computer (Configurações), and whether their window is open.
     pub preferencias: crate::preferencias::Preferencias,
     pub config_open: bool,
+    /// The "Créditos" window, what the engine says of itself, and the list of the app
+    /// (built when the window opens, in the language of then).
+    pub creditos: utsim_ui_tema::creditos::Creditos,
+    pub motor: crate::creditos::Motor,
+    creditos_app: Vec<utsim_ui_tema::creditos::Credito>,
     /// The "Valores reais…" window of a distribution field, if open.
     pub fitwin: Option<crate::ui_fitwin::FitWin>,
     /// The window just closed by a choice, for the bridge to read the values from.
@@ -122,6 +127,9 @@ impl Host {
         Host {
             preferencias,
             config_open: false,
+            creditos: crate::creditos::janela(),
+            motor: Default::default(),
+            creditos_app: Vec::new(),
             ctx,
             events: Vec::new(),
             reg: Registry::default(),
@@ -417,6 +425,7 @@ impl Host {
         let fitwin = &mut self.fitwin;
         let config_open = self.config_open;
         let mut config_changed = false;
+        let (creditos, creditos_app) = (&mut self.creditos, &self.creditos_app);
         let (flows, flmem) = (
             self.flows.as_ref().filter(|_| self.flows_open),
             &mut self.flows_mem,
@@ -532,6 +541,13 @@ impl Host {
                     crate::ui_config::show(ui.ctx(), &mut codigo, &mut lingua, reg, &mut actions);
                 panels.push(screen);
             }
+            if creditos.aberta() {
+                creditos.janela(ui.ctx(), creditos_app);
+                let area = ui
+                    .ctx()
+                    .memory(|m| m.area_rect(egui::Id::new("utsim_creditos")));
+                panels.extend(area.map(|r| r.expand(6.0)));
+            }
             if let Some(d) = dialog {
                 // Over everything; egui's modal keeps the panels under it from clicks.
                 if let Some(a) = ui_form::show_dialog(ui.ctx(), d, reg) {
@@ -565,6 +581,11 @@ impl Host {
             }
             "configuracoes:fechar" => {
                 closed = true;
+                false
+            }
+            "creditos" => {
+                self.creditos_app = crate::creditos::do_app(&self.motor);
+                self.creditos.abrir();
                 false
             }
             _ => true,

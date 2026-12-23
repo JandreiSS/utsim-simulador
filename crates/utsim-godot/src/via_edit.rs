@@ -22,8 +22,8 @@ use crate::texto::{fx, sx, tx, vx};
 pub const VIA_MIN_RADIUS: f64 = 1.5;
 /// Rampa máxima de uma via (10 %).
 pub const VIA_MAX_GRADE: f64 = 0.10;
-/// Largura da via como caminho (m). A rede não tem largura: não se mostra nem se grava.
-const VIA_WIDTH: f64 = 2.5;
+/// Largura da via (m), a do piso pintado. A rede não tem largura: não se mostra nem se grava.
+pub const VIA_WIDTH: f64 = 2.5;
 /// Até quantos metros da linha um ponto conta como estando nela.
 const ON_LINE: f64 = 0.02;
 

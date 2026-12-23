@@ -2286,3 +2286,20 @@ godot-gd-trajeto-vias_na_rede = { $p1 } vía(s) en la red de caminos.
 godot-path-edit-a_via_precisa_de_ao_menos = la vía necesita al menos 2 nodos en lugares diferentes
 godot-path-edit-a_ponta_da_via_e_um = la punta de la vía es un nodo de la red: arrastre la punta o elimine la vía
 godot-path-edit-isto_nao_serve_a_uma_via = { $name } es una vía de montacargas: esta edición no se aplica a ella
+
+## Créditos
+
+godot-ui-bar-creditos = Créditos
+godot-creditos-polypizza_ccby = El montacargas y la transpaleta de la escena 3D.
+godot-creditos-quaternius_ual = Los movimientos de las personas (caminar, empujar, sentarse, recoger).
+godot-creditos-quaternius_ual2 = El movimiento de caminar cargando una caja.
+godot-creditos-kenney_mini_characters = Las personas simplificadas de las escenas con mucha gente.
+godot-creditos-kenney_factory_kit = Máquinas, brazos robóticos, transportadores, tolvas y cajas de la escena 3D.
+godot-creditos-kenney_conveyor_kit = Variantes de transportador de la escena 3D.
+godot-creditos-polypizza_cc0 = Palé, carrito, barril, cajón, estanterías y banco de trabajo de la escena 3D.
+godot-creditos-makehuman = Los cuerpos, la ropa y el cabello de las personas de la escena 3D.
+godot-creditos-godot = El motor 3D en el que funciona UTSim 3D.
+godot-creditos-componentes_nome = Componentes del motor Godot
+godot-creditos-componentes_licenca = varias (en el texto)
+godot-creditos-componentes = Las bibliotecas de terceros incluidas en el motor Godot, con el copyright y la licencia de cada una.
+godot-creditos-sparkplug = La definición de los mensajes Sparkplug B que lee el gemelo digital. El archivo no va en el programa: los tipos siguen sus números de campo.

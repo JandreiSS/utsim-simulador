@@ -561,6 +561,16 @@ fn menu_ajuda(ui: &mut Ui, _: &BarState, _: &PlayView, reg: &mut Registry, out: 
     ) {
         out.push("desempenho".into());
     }
+    if item(
+        ui,
+        reg,
+        "Ajuda_creditos",
+        tx("godot-ui-bar-creditos"),
+        "",
+        true,
+    ) {
+        out.push("creditos".into());
+    }
     ui.separator();
     let r = ui
         .button(tx("godot-ui-bar-modo_missao_utsim_ensino"))
@@ -1391,6 +1401,12 @@ mod tests {
         b.settle(&s, &p);
         b.click(&s, &p, "Menu_Ajuda");
         assert_eq!(b.click(&s, &p, "Ajuda_atalhos"), vec!["atalhos".to_owned()]);
+        b.settle(&s, &p);
+        b.click(&s, &p, "Menu_Ajuda");
+        assert_eq!(
+            b.click(&s, &p, "Ajuda_creditos"),
+            vec!["creditos".to_owned()]
+        );
         b.settle(&s, &p);
         b.click(&s, &p, "Menu_Editar");
         assert!(

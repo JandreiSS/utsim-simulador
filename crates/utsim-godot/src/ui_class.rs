@@ -98,6 +98,49 @@ pub struct UtsimUi {
     base: Base<Node2D>,
 }
 
+/// What the engine says of itself, for the "Créditos" window: the same texts
+/// `scripts/godot_avisos.gd` writes beside the package.
+fn motor() -> crate::creditos::Motor {
+    let e = godot::classes::Engine::singleton();
+    let list = |v: Option<Variant>| -> String {
+        v.and_then(|v| v.try_to::<PackedStringArray>().ok())
+            .map(|v| {
+                v.as_slice()
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })
+            .unwrap_or_default()
+    };
+    let text = |v: Option<Variant>| v.map(|v| v.to_string()).unwrap_or_default();
+    let mut m = crate::creditos::Motor {
+        versao: text(e.get_version_info().get("string")),
+        licenca: e.get_license_text().to_string(),
+        ..Default::default()
+    };
+    for part in e.get_copyright_info().iter_shared() {
+        m.componentes += &format!("{}\n", text(part.get("name")));
+        let Some(items) = part.get("parts").and_then(|v| v.try_to::<VarArray>().ok()) else {
+            continue;
+        };
+        for i in items.iter_shared() {
+            let Ok(d) = i.try_to::<VarDictionary>() else {
+                continue;
+            };
+            for l in list(d.get("copyright")).split("; ") {
+                m.componentes += &format!("  Copyright (c) {l}\n");
+            }
+            m.componentes += &format!("  {}\n", text(d.get("license")));
+        }
+        m.componentes.push('\n');
+    }
+    for (name, body) in e.get_license_info().iter_shared() {
+        m.licencas += &format!("--- {name} ---\n{body}\n\n");
+    }
+    m
+}
+
 #[godot_api]
 impl INode2D for UtsimUi {
     fn init(base: Base<Node2D>) -> Self {
@@ -141,6 +184,7 @@ impl INode2D for UtsimUi {
         self.base_mut().set_z_index(100);
         self.base_mut().set_process(true);
         self.base_mut().set_process_input(true);
+        self.host.motor = motor();
     }
 
     fn process(&mut self, _delta: f64) {

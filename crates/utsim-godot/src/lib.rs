@@ -38,6 +38,7 @@ pub mod ao_vivo;
 pub mod arquivo_ruim;
 pub mod camera_follow;
 pub mod coords;
+pub mod creditos;
 pub mod dados;
 pub mod disco;
 pub mod document;
@@ -95,6 +96,7 @@ pub mod ui_pert;
 pub mod ui_props;
 pub mod ui_results;
 pub mod via_edit;
+pub mod via_piso;
 pub mod zone_edit;
 
 pub use utsim_edit::ron_text;

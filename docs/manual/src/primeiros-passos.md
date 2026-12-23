@@ -53,7 +53,7 @@ No UTSim 3D (`utsim-3d`), o alto da janela tem duas linhas. A de cima é a **lin
 | Exibir | **Encaixar na grade** (`G`) e o **Passo da grade**, as **Conexões na vista 3D** (as linhas de equipe e de pedido) e **Enquadrar tudo** (`Home`) |
 | Simulação | **Executar** ou **Pausar** (`F5`), **Reiniciar** (`F6`), **Passo** (`F10`), **Passo anterior** (`Shift+F10`), **Parar** (`Shift+F5`) e **Executar de novo** |
 | Análise | **Resultados**, **PERT/CPM** (da seleção; com dois objetos, de um até o outro), as variantes do PERT/CPM e os **Fluxos de tokens** |
-| Ajuda | **Atalhos** (`F1`), **Desempenho** (`F3`) e o **Modo missão (UTSim Ensino)** |
+| Ajuda | **Atalhos** (`F1`), **Desempenho** (`F3`), o **Modo missão (UTSim Ensino)** e os **Créditos**, com o que o UTSim usa de outras pessoas e projetos |
 
 Um clique num interruptor do menu Exibir (a grade, as conexões) deixa o menu aberto; um comando o fecha.
 

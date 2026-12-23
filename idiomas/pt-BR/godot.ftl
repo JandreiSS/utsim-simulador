@@ -2286,3 +2286,20 @@ godot-gd-trajeto-vias_na_rede = { $p1 } via(s) na rede de caminhos.
 godot-path-edit-a_via_precisa_de_ao_menos = a via precisa de ao menos 2 nós em lugares diferentes
 godot-path-edit-a_ponta_da_via_e_um = a ponta da via é um nó da rede: arraste a ponta ou exclua a via
 godot-path-edit-isto_nao_serve_a_uma_via = { $name } é uma via de empilhadeira: esta edição não serve a ela
+
+## Créditos
+
+godot-ui-bar-creditos = Créditos
+godot-creditos-polypizza_ccby = A empilhadeira e a paleteira da cena 3D.
+godot-creditos-quaternius_ual = Os movimentos das pessoas (andar, empurrar, sentar, pegar).
+godot-creditos-quaternius_ual2 = O movimento de andar carregando uma caixa.
+godot-creditos-kenney_mini_characters = As pessoas simplificadas das cenas com muita gente.
+godot-creditos-kenney_factory_kit = Máquinas, braços robóticos, esteiras, funis e caixas da cena 3D.
+godot-creditos-kenney_conveyor_kit = Variantes de esteira da cena 3D.
+godot-creditos-polypizza_cc0 = Palete, carrinho, barril, caixote, estantes e bancada da cena 3D.
+godot-creditos-makehuman = Os corpos, as roupas e os cabelos das pessoas da cena 3D.
+godot-creditos-godot = O motor 3D em que o UTSim 3D roda.
+godot-creditos-componentes_nome = Componentes do motor Godot
+godot-creditos-componentes_licenca = várias (no texto)
+godot-creditos-componentes = As bibliotecas de terceiros que vão dentro do motor Godot, com o copyright e a licença de cada uma.
+godot-creditos-sparkplug = A definição das mensagens Sparkplug B que o gêmeo digital lê. O arquivo não vai no programa: os tipos seguem os números de campo dele.

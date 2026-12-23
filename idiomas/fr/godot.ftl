@@ -2289,3 +2289,20 @@ godot-gd-trajeto-vias_na_rede = { $p1 } voie(s) dans le réseau de chemins.
 godot-path-edit-a_via_precisa_de_ao_menos = la voie a besoin d'au moins 2 nœuds à des endroits différents
 godot-path-edit-a_ponta_da_via_e_um = l'extrémité de la voie est un nœud du réseau : faites-la glisser ou supprimez la voie
 godot-path-edit-isto_nao_serve_a_uma_via = { $name } est une voie de chariots : cette modification ne s'y applique pas
+
+## Créditos
+
+godot-ui-bar-creditos = Crédits
+godot-creditos-polypizza_ccby = Le chariot élévateur et le transpalette de la scène 3D.
+godot-creditos-quaternius_ual = Les mouvements des personnes (marcher, pousser, s’asseoir, ramasser).
+godot-creditos-quaternius_ual2 = Le mouvement de marche en portant une caisse.
+godot-creditos-kenney_mini_characters = Les personnes simplifiées des scènes très peuplées.
+godot-creditos-kenney_factory_kit = Machines, bras robotisés, convoyeurs, trémies et caisses de la scène 3D.
+godot-creditos-kenney_conveyor_kit = Variantes de convoyeur de la scène 3D.
+godot-creditos-polypizza_cc0 = Palette, chariot, baril, caisse, étagères et établi de la scène 3D.
+godot-creditos-makehuman = Les corps, les vêtements et les cheveux des personnes de la scène 3D.
+godot-creditos-godot = Le moteur 3D sur lequel fonctionne UTSim 3D.
+godot-creditos-componentes_nome = Composants du moteur Godot
+godot-creditos-componentes_licenca = plusieurs (dans le texte)
+godot-creditos-componentes = Les bibliothèques tierces incluses dans le moteur Godot, avec le copyright et la licence de chacune.
+godot-creditos-sparkplug = La définition des messages Sparkplug B que lit le jumeau numérique. Le fichier ne fait pas partie du programme : les types suivent ses numéros de champ.

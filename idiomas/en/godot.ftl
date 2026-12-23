@@ -2286,3 +2286,20 @@ godot-gd-trajeto-vias_na_rede = { $p1 } way(s) in the path network.
 godot-path-edit-a_via_precisa_de_ao_menos = a way needs at least 2 nodes in different places
 godot-path-edit-a_ponta_da_via_e_um = the end of the way is a node of the network: drag the end or delete the way
 godot-path-edit-isto_nao_serve_a_uma_via = { $name } is a forklift way: this edit does not apply to it
+
+## Créditos
+
+godot-ui-bar-creditos = Credits
+godot-creditos-polypizza_ccby = The forklift and the pallet truck of the 3D scene.
+godot-creditos-quaternius_ual = How people move (walking, pushing, sitting, picking up).
+godot-creditos-quaternius_ual2 = Walking while carrying a box.
+godot-creditos-kenney_mini_characters = The simplified people of crowded scenes.
+godot-creditos-kenney_factory_kit = Machines, robot arms, conveyors, hoppers and boxes of the 3D scene.
+godot-creditos-kenney_conveyor_kit = Conveyor variants of the 3D scene.
+godot-creditos-polypizza_cc0 = Pallet, cart, barrel, crate, shelves and workbench of the 3D scene.
+godot-creditos-makehuman = The bodies, clothes and hair of the people in the 3D scene.
+godot-creditos-godot = The 3D engine UTSim 3D runs on.
+godot-creditos-componentes_nome = Components of the Godot engine
+godot-creditos-componentes_licenca = several (in the text)
+godot-creditos-componentes = The third-party libraries inside the Godot engine, with the copyright and licence of each one.
+godot-creditos-sparkplug = The definition of the Sparkplug B messages the digital twin reads. The file is not part of the program: the types follow its field numbers.

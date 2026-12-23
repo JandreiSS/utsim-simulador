@@ -96,13 +96,16 @@ pub struct MarkRow {
     pub polygon: Vec<[f64; 2]>,
 }
 
+/// The marking of the aisles and of the forklift ways (`via_piso`).
 pub fn marks(model: &Model) -> Vec<MarkRow> {
-    if model.aisles.is_empty() {
-        return Vec::new();
-    }
-    model
-        .floor_marks()
+    let aisles = if model.aisles.is_empty() {
+        Vec::new()
+    } else {
+        model.floor_marks()
+    };
+    aisles
         .into_iter()
+        .chain(crate::via_piso::marks(model))
         .map(|m| MarkRow {
             source: m.source,
             pattern: match m.pattern {

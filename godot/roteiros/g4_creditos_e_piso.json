@@ -1,0 +1,17 @@
+{"saida": "caps", "passos": [
+ {"abrir": "../../examples/vias_com_curvas.ron"},
+ {"esperar": 20},
+ {"clicar": {"controle": "Menu_Ajuda"}},
+ {"esperar": 5},
+ {"clicar": {"controle": "Ajuda_creditos"}},
+ {"esperar": 20},
+ {"capturar": "creditos"},
+ {"tecla": "escape"},
+ {"esperar": 10},
+ {"clicar": {"controle": "Modo_Simular"}},
+ {"esperar": 120},
+ {"conferir": {"faixas": {"continuas_maior_que": 20, "setas_maior_que": 6}}},
+ {"camera": {"alvo": [0, 5], "distancia": 30.0, "giro": 0.0, "inclinacao": 1.0}},
+ {"esperar": 10},
+ {"capturar": "piso"}
+]}
