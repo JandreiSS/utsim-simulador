@@ -6,6 +6,9 @@ seção, com a data da tag.
 
 ## [Não lançado]
 
+### Novo
+- UTSim 3D: prioridade na junção de esteiras. Quando dois ou mais ramos chegam na mesma esteira, o painel dela tem **Quem entra primeiro**: a ordem das ligações (como sempre foi), quem espera há mais tempo, um de cada ramo por vez, ou prioridade por ramo, com um campo para cada lugar da fila. O relatório do estudo mostra a regra (família v0.30.0).
+
 ## [0.2.0-dev.85] - 2026-12-24
 
 ### Corrigido

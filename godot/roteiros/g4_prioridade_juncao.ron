@@ -1,0 +1,19 @@
+// Junção de duas esteiras: a principal recebe um item a cada 2 s, e os dois ramos chegam juntos
+// mais depressa do que isso. Na ordem das ligações, o ramo comum passa sempre na frente e o
+// expresso espera. Com prioridade para o expresso, a espera se inverte.
+Model(
+    name: "Prioridade na junção",
+    run: (stop_time: 200.0, seed: 1, replications: 1),
+    objects: [
+        (name: "pedidos_comuns", kind: Source(interarrival: Const(2.5), max_arrivals: Some(40)), position: (-6.0, 3.0, 0.0)),
+        (name: "comum", kind: Queue(), position: (-2.0, 3.0, 0.0)),
+        (name: "pedidos_expressos", kind: Source(interarrival: Const(2.5), max_arrivals: Some(40)), position: (-6.0, -3.0, 0.0)),
+        (name: "expresso", kind: Queue(), position: (-2.0, -3.0, 0.0)),
+        (name: "principal", kind: Conveyor(length: 10.0, speed: 0.5, item_length: 1.0), position: (7.0, 0.0, 0.0)),
+        (name: "expedicao", kind: Sink, position: (15.0, 0.0, 0.0)),
+    ],
+    connections: [
+        ("pedidos_comuns", "comum"), ("pedidos_expressos", "expresso"),
+        ("comum", "principal"), ("expresso", "principal"), ("principal", "expedicao"),
+    ],
+)

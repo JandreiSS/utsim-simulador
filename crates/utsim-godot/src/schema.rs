@@ -28,8 +28,8 @@ use std::f64::consts::PI;
 use utsim_core::{Dist, OffWindow, OutputRule, ShiftEnd, ShiftTable};
 use utsim_edit::Command;
 use utsim_model::{
-    CraneControl, Model, Movement, ObjectDef, ObjectKind, Profile, RunSettings, ShiftSpec,
-    VisualDef, is_mobile,
+    CraneControl, EntryOrder, Model, Movement, ObjectDef, ObjectKind, Profile, RunSettings,
+    ShiftSpec, VisualDef, is_mobile,
 };
 
 use crate::catalogue;
@@ -1608,6 +1608,7 @@ fn kind_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
             speed,
             item_length,
             accumulating,
+            entry,
             ..
         } => {
             // A belt drawn by nodes: its length is the route's (read only), and the nodes
@@ -1673,6 +1674,7 @@ fn kind_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
                 tx("godot-campo-acumula-itens-quando-a-saida"),
                 *accumulating,
             ));
+            out.extend(entry_fields(s, &model.inputs_of(&obj.name), entry));
         }
         ObjectKind::Rack {
             bays,
@@ -2837,6 +2839,117 @@ fn person_fields(model: &Model, obj: &ObjectDef) -> Vec<Field> {
     ]
 }
 
+/// Who goes first at a junction (`entry` of a belt): shown when two or more branches come
+/// in, or when the model already says something else than the order of the connections.
+/// With a priority, one choice per place in the line; the last branch needs no choice.
+fn entry_fields(s: &'static str, inputs: &[&str], entry: &EntryOrder) -> Vec<Field> {
+    if inputs.len() < 2 && entry.is_connection() {
+        return Vec::new();
+    }
+    let mut out = vec![
+        pick(
+            s,
+            "entry",
+            tx("godot-campo-quem-entra-primeiro"),
+            entry_name(entry),
+            &[
+                ("Connection", "godot-opcao-entrada-ligacao"),
+                ("Oldest", "godot-opcao-entrada-mais-antigo"),
+                ("Alternate", "godot-opcao-entrada-alternada"),
+                ("Priority", "godot-opcao-entrada-prioridade"),
+            ],
+        )
+        .help(tx("godot-ajuda-quem-entra-primeiro")),
+    ];
+    let EntryOrder::Priority(first) = entry else {
+        return out;
+    };
+    let places = (first.len() + 1)
+        .min(inputs.len().saturating_sub(1))
+        .max(first.len());
+    for k in 0..places {
+        let now = first.get(k).map_or("", String::as_str);
+        let mut choices = vec![choice("", tx("godot-opcao-entrada-ordem-das-ligacoes"))];
+        choices.extend(inputs.iter().map(|n| choice(n, n)));
+        if !now.is_empty() && !inputs.contains(&now) {
+            choices.push(choice(
+                now,
+                &fx("godot-opcao-entrada-sem-ligacao", &[("nome", vx(&now))]),
+            ));
+        }
+        out.push(
+            Field::new(
+                s,
+                &format!("entry.{k}"),
+                &fx("godot-campo-entrada-lugar", &[("n", vx(&(k + 1)))]),
+                FieldType::Choice,
+                Value::Text(now.to_string()),
+            )
+            .choices(choices)
+            .help(tx("godot-ajuda-entrada-lugar"))
+            .depth(1),
+        );
+    }
+    out
+}
+
+fn entry_name(entry: &EntryOrder) -> &'static str {
+    match entry {
+        EntryOrder::Connection => "Connection",
+        EntryOrder::Oldest => "Oldest",
+        EntryOrder::Alternate => "Alternate",
+        EntryOrder::Priority(_) => "Priority",
+    }
+}
+
+fn entry_ron(entry: &EntryOrder) -> String {
+    match entry {
+        EntryOrder::Priority(first) => format!("Priority({})", ron::strings(first)),
+        _ => entry_name(entry).to_string(),
+    }
+}
+
+/// `entry` is the rule; `entry.<k>` the branch in place `k` of the priority. A branch
+/// chosen for a second place swaps with the one that was there; an empty choice takes the
+/// place out of the line.
+fn edit_entry(entry: &mut EntryOrder, rest: &str, v: &Value) -> Result<(), String> {
+    let bad = || fx("godot-schema-campo_desconhecido", &[("w", vx(&"entry"))]);
+    let name = v.as_text().ok_or_else(bad)?;
+    if rest.is_empty() {
+        *entry = match name {
+            "Connection" => EntryOrder::Connection,
+            "Oldest" => EntryOrder::Oldest,
+            "Alternate" => EntryOrder::Alternate,
+            "Priority" => match entry {
+                EntryOrder::Priority(_) => return Ok(()),
+                _ => EntryOrder::Priority(Vec::new()),
+            },
+            _ => return Err(bad()),
+        };
+        return Ok(());
+    }
+    let k: usize = rest.parse().map_err(|_| bad())?;
+    let EntryOrder::Priority(first) = entry else {
+        return Err(bad());
+    };
+    if name.is_empty() {
+        if k < first.len() {
+            first.remove(k);
+        }
+        return Ok(());
+    }
+    match first.iter().position(|n| n == name) {
+        Some(j) if k < first.len() => first.swap(j, k),
+        Some(j) => {
+            let n = first.remove(j);
+            first.push(n);
+        }
+        None if k < first.len() => first[k] = name.to_string(),
+        None => first.push(name.to_string()),
+    }
+    Ok(())
+}
+
 /// The edit of the `person` fields, or `None` for other fields. A block already there stays,
 /// even empty.
 /// The kind of waiting area of a queue, and, for a real one, its layers and pitch.
@@ -3212,6 +3325,7 @@ pub fn read_field(obj: &ObjectDef, key: &str) -> Option<String> {
         (ObjectKind::Conveyor { speed, .. }, "speed") => ron::float(*speed),
         (ObjectKind::Conveyor { item_length, .. }, "item_length") => ron::float(*item_length),
         (ObjectKind::Conveyor { accumulating, .. }, "accumulating") => accumulating.to_string(),
+        (ObjectKind::Conveyor { entry, .. }, "entry") => entry_ron(entry),
         (ObjectKind::Rack { bays, .. }, "bays") => bays.to_string(),
         (ObjectKind::Rack { levels, .. }, "levels") => levels.to_string(),
         (ObjectKind::Rack { dwell, .. }, "dwell") => ron::option(dwell, ron::dist),
@@ -3663,6 +3777,14 @@ pub fn edit(model: &Model, object: &str, path: &str, value: &Value) -> Result<Co
         }
         ("output", _) => return edit_output(model, obj, rest, value),
         ("shifts", "source") => return edit_shift_source(model, obj, value),
+        ("entry", _) if matches!(obj.kind, ObjectKind::Conveyor { .. }) => {
+            let ObjectKind::Conveyor { entry, .. } = &obj.kind else {
+                unreachable!("checked by the guard")
+            };
+            let mut entry = entry.clone();
+            edit_entry(&mut entry, rest, value)?;
+            return Ok(set(&obj.name, head, entry_ron(&entry)));
+        }
         ("placement", _) if matches!(obj.kind, ObjectKind::Rack { .. }) => {
             let (mut a, mut b) = match &obj.kind {
                 ObjectKind::Rack {
@@ -4075,6 +4197,78 @@ mod tests {
             .into_iter()
             .find(|f| f.path == path)
             .unwrap_or_else(|| panic!("no field {path}"))
+    }
+
+    #[test]
+    fn a_junction_chooses_which_branch_goes_first() {
+        let mut d = Document::new("t");
+        for (k, n) in [
+            ("Queue", "a"),
+            ("Queue", "b"),
+            ("Queue", "c"),
+            ("Conveyor", "e"),
+        ] {
+            d.apply(Command::Add(Box::new(template(k, n, [0.0; 3]).unwrap())))
+                .unwrap();
+        }
+        let paths = |d: &Document| -> Vec<String> {
+            object_fields(d.model(), object(d, "e"))
+                .into_iter()
+                .filter(|f| f.path.starts_with("entry"))
+                .map(|f| f.path)
+                .collect()
+        };
+        let connect = |d: &mut Document, from: &str| {
+            d.apply(Command::Connect {
+                from: from.into(),
+                to: "e".into(),
+            })
+            .unwrap();
+        };
+        // One branch alone has nobody to compete with.
+        connect(&mut d, "a");
+        assert!(paths(&d).is_empty());
+        connect(&mut d, "b");
+        connect(&mut d, "c");
+        assert_eq!(paths(&d), ["entry"]);
+        let entry = |d: &Document| match &object(d, "e").kind {
+            ObjectKind::Conveyor { entry, .. } => entry.clone(),
+            _ => unreachable!(),
+        };
+        let first =
+            |names: &[&str]| EntryOrder::Priority(names.iter().map(|n| n.to_string()).collect());
+        let text = |t: &str| Value::Text(t.into());
+        apply(&mut d, "e", "entry", text("Alternate"));
+        assert_eq!(entry(&d), EntryOrder::Alternate);
+        apply(&mut d, "e", "entry", text("Priority"));
+        assert_eq!(paths(&d), ["entry", "entry.0"]);
+        apply(&mut d, "e", "entry.0", text("c"));
+        assert_eq!(entry(&d), first(&["c"]));
+        // The last of the three needs no place of its own.
+        assert_eq!(paths(&d), ["entry", "entry.0", "entry.1"]);
+        apply(&mut d, "e", "entry.1", text("b"));
+        assert_eq!(entry(&d), first(&["c", "b"]));
+        assert_eq!(paths(&d).len(), 3);
+        // Choosing a branch again swaps the two places, never repeats it.
+        apply(&mut d, "e", "entry.0", text("b"));
+        assert_eq!(entry(&d), first(&["b", "c"]));
+        d.model().validate().unwrap_or_else(|e| {
+            assert!(!e.to_string().contains("entry"), "{e}");
+        });
+        // A branch no longer connected is still shown, with a note.
+        d.apply(Command::Disconnect {
+            from: "b".into(),
+            to: "e".into(),
+        })
+        .unwrap();
+        let f = field(&d, "e", "entry.0");
+        assert_eq!(f.value, text("b"));
+        assert!(f.choices.iter().any(|c| c.value == "b" && c.label != "b"));
+        apply(&mut d, "e", "entry.0", text(""));
+        assert_eq!(entry(&d), first(&["c"]));
+        apply(&mut d, "e", "entry", text("Connection"));
+        assert!(entry(&d).is_connection());
+        assert!(edit(d.model(), "e", "entry", &text("Nada")).is_err());
     }
 
     #[test]

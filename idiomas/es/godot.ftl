@@ -2324,3 +2324,15 @@ godot-relatorio-gravado = Informe guardado en { $arquivos }.
 godot-relatorio-nao_gravou = No se pudo guardar { $path }: { $e }. Si el archivo está abierto en otro programa, ciérrelo y emita de nuevo.
 godot-relatorio-sem_arquivo = Escriba dónde guardar el informe.
 godot-relatorio-sem_secao = Elija al menos una sección.
+
+## Junção de esteiras
+godot-campo-quem-entra-primeiro = Quién entra primero
+godot-ajuda-quem-entra-primeiro = Elige el ramal cuando se abre un lugar y hay más de un ítem esperando para entrar. El caudal de la cinta no cambia: cambia quién espera.
+godot-opcao-entrada-ligacao = orden de las conexiones
+godot-opcao-entrada-mais-antigo = quien espera hace más tiempo
+godot-opcao-entrada-alternada = uno de cada ramal por turno
+godot-opcao-entrada-prioridade = prioridad por ramal
+godot-campo-entrada-lugar = Lugar { $n }
+godot-ajuda-entrada-lugar = Los ramales sin lugar elegido pasan después, en el orden de las conexiones.
+godot-opcao-entrada-ordem-das-ligacoes = (orden de las conexiones)
+godot-opcao-entrada-sem-ligacao = { $nome } (sin conexión)

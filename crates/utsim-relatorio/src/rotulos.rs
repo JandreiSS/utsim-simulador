@@ -160,6 +160,7 @@ pub const CAMPOS: &[(&str, &str, &str, &str)] = &[
         "godot-campo-acumula-itens-quando-a-saida",
         "",
     ),
+    ("Conveyor", "entry", "godot-campo-quem-entra-primeiro", ""),
     ("Rack", "bays", "godot-campo-colunas", ""),
     ("Rack", "levels", "godot-campo-niveis", ""),
     ("Rack", "dwell", "godot-campo-permanencia-minima", ""),
@@ -239,6 +240,30 @@ pub const CAMPOS: &[(&str, &str, &str, &str)] = &[
 
 /// `(tipo, caminho, valor no arquivo, chave)` dos campos de escolha.
 pub const OPCOES: &[(&str, &str, &str, &str)] = &[
+    (
+        "Conveyor",
+        "entry",
+        "Connection",
+        "godot-opcao-entrada-ligacao",
+    ),
+    (
+        "Conveyor",
+        "entry",
+        "Oldest",
+        "godot-opcao-entrada-mais-antigo",
+    ),
+    (
+        "Conveyor",
+        "entry",
+        "Alternate",
+        "godot-opcao-entrada-alternada",
+    ),
+    (
+        "Conveyor",
+        "entry",
+        "Priority",
+        "godot-opcao-entrada-prioridade",
+    ),
     ("Source", "on_blocked", "Wait", "godot-opcao-esperar"),
     (
         "Source",

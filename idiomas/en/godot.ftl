@@ -2324,3 +2324,15 @@ godot-relatorio-gravado = Report written to { $arquivos }.
 godot-relatorio-nao_gravou = Could not write { $path }: { $e }. If the file is open in another program, close it and issue again.
 godot-relatorio-sem_arquivo = Write where to save the report.
 godot-relatorio-sem_secao = Choose at least one section.
+
+## Junção de esteiras
+godot-campo-quem-entra-primeiro = Who goes in first
+godot-ajuda-quem-entra-primeiro = Chooses the branch when there is room and more than one item is waiting to go in. The belt's throughput stays the same: who waits changes.
+godot-opcao-entrada-ligacao = order of the connections
+godot-opcao-entrada-mais-antigo = longest wait first
+godot-opcao-entrada-alternada = one from each branch in turn
+godot-opcao-entrada-prioridade = priority by branch
+godot-campo-entrada-lugar = Place { $n }
+godot-ajuda-entrada-lugar = The branches with no place chosen go after these, in the order of the connections.
+godot-opcao-entrada-ordem-das-ligacoes = (order of the connections)
+godot-opcao-entrada-sem-ligacao = { $nome } (not connected)

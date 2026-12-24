@@ -2327,3 +2327,15 @@ godot-relatorio-gravado = Rapporto salvato in { $arquivos }.
 godot-relatorio-nao_gravou = Impossibile salvare { $path }: { $e }. Se il file è aperto in un altro programma, chiudilo ed emetti di nuovo.
 godot-relatorio-sem_arquivo = Scrivi dove salvare il rapporto.
 godot-relatorio-sem_secao = Scegli almeno una sezione.
+
+## Junção de esteiras
+godot-campo-quem-entra-primeiro = Chi entra per primo
+godot-ajuda-quem-entra-primeiro = Sceglie il ramo quando si libera un posto e più articoli aspettano di entrare. La portata del nastro non cambia: cambia chi aspetta.
+godot-opcao-entrada-ligacao = ordine dei collegamenti
+godot-opcao-entrada-mais-antigo = chi aspetta da più tempo
+godot-opcao-entrada-alternada = uno per ramo a turno
+godot-opcao-entrada-prioridade = priorità per ramo
+godot-campo-entrada-lugar = Posto { $n }
+godot-ajuda-entrada-lugar = I rami senza un posto scelto passano dopo, nell’ordine dei collegamenti.
+godot-opcao-entrada-ordem-das-ligacoes = (ordine dei collegamenti)
+godot-opcao-entrada-sem-ligacao = { $nome } (non collegato)

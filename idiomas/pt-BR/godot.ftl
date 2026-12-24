@@ -2324,3 +2324,15 @@ godot-relatorio-gravado = Relatório gravado em { $arquivos }.
 godot-relatorio-nao_gravou = Não deu para gravar { $path }: { $e }. Se o arquivo está aberto noutro programa, feche-o e emita de novo.
 godot-relatorio-sem_arquivo = Escreva onde gravar o relatório.
 godot-relatorio-sem_secao = Escolha ao menos uma seção.
+
+## Junção de esteiras
+godot-campo-quem-entra-primeiro = Quem entra primeiro
+godot-ajuda-quem-entra-primeiro = Escolhe o ramo quando a vaga abre e há mais de um item esperando para entrar. A vazão da esteira não muda: muda quem espera.
+godot-opcao-entrada-ligacao = ordem das ligações
+godot-opcao-entrada-mais-antigo = quem espera há mais tempo
+godot-opcao-entrada-alternada = um de cada ramo por vez
+godot-opcao-entrada-prioridade = prioridade por ramo
+godot-campo-entrada-lugar = { $n }º a passar
+godot-ajuda-entrada-lugar = Os ramos sem lugar escolhido passam depois, na ordem das ligações.
+godot-opcao-entrada-ordem-das-ligacoes = (ordem das ligações)
+godot-opcao-entrada-sem-ligacao = { $nome } (sem ligação)

@@ -2327,3 +2327,15 @@ godot-relatorio-gravado = Rapport enregistré dans { $arquivos }.
 godot-relatorio-nao_gravou = Impossible d'enregistrer { $path } : { $e }. Si le fichier est ouvert dans un autre programme, fermez-le et émettez à nouveau.
 godot-relatorio-sem_arquivo = Indiquez où enregistrer le rapport.
 godot-relatorio-sem_secao = Choisissez au moins une section.
+
+## Junção de esteiras
+godot-campo-quem-entra-primeiro = Qui entre en premier
+godot-ajuda-quem-entra-primeiro = Choisit la branche quand une place se libère et que plusieurs articles attendent. Le débit du convoyeur ne change pas : c’est l’attente qui change.
+godot-opcao-entrada-ligacao = ordre des connexions
+godot-opcao-entrada-mais-antigo = la plus longue attente
+godot-opcao-entrada-alternada = un de chaque branche à tour de rôle
+godot-opcao-entrada-prioridade = priorité par branche
+godot-campo-entrada-lugar = Place { $n }
+godot-ajuda-entrada-lugar = Les branches sans place choisie passent ensuite, dans l’ordre des connexions.
+godot-opcao-entrada-ordem-das-ligacoes = (ordre des connexions)
+godot-opcao-entrada-sem-ligacao = { $nome } (non connecté)
