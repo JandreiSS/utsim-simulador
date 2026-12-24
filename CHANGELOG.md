@@ -6,6 +6,11 @@ seção, com a data da tag.
 
 ## [Não lançado]
 
+## [0.2.0-dev.85] - 2026-12-24
+
+### Corrigido
+- UTSim 3D: o botão **Executar** roda o número de **Replicações** do modelo. Antes rodava sempre o do painel Simular, que começava em 5, e o campo do modelo não valia. O número digitado no painel Simular continua servindo para uma rodada diferente sem mudar o modelo: vale até o campo do modelo mudar ou outro modelo abrir. O guia da primeira linha ficou um passo mais curto.
+
 ## [0.2.0-dev.84] - 2026-12-23
 
 ### Novo

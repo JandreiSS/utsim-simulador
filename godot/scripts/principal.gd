@@ -116,8 +116,12 @@ var _pending_alt := Callable()
 ## What closing the window does once it may close (the roteiros put a check here instead
 ## of quitting); empty: quit.
 var close_hook := Callable()
-## The replications of Simular (the field of the Simular panel).
+## The replications of Simular (the field of the Simular panel): the ones of the model,
+## until another number is typed there. That number holds for the document open, and a
+## change of the model's field takes over again (`_follow_model_reps`).
 var _run_reps := 5
+## The model's field when `_run_reps` last followed it (-1: a document just opened).
+var _model_reps := -1
 ## Executar (F5) from Editar: the playback starts by itself when the run ends.
 var _autoplay := false
 ## The run shown in Resultados (`UtsimResults`), and the job running now (`UtsimJob`).
@@ -862,6 +866,7 @@ func new_document(force := false) -> void:
 	var go := func():
 		doc.new_model("novo_modelo")
 		model_path = ""
+		_model_reps = -1
 		if ui != null:
 			ui.clear_indicators()
 			ui.live_close_all()
@@ -890,6 +895,7 @@ func open_model(path: String) -> bool:
 		set_status(T("godot-gd-principal-nao_abriu", [path.get_file(), r["error"]]))
 		return false
 	model_path = path
+	_model_reps = -1
 	_disk_warned = false
 	if ui != null:
 		# The numbers of the node tabs and the live panels were of the model closed.
@@ -1045,6 +1051,17 @@ func redo() -> void:
 		set_status(T("godot-gd-principal-nada_para_refazer"))
 
 
+## The replications of the next run follow the model's field when it changes (an edit, an
+## undo, another document), so Executar runs what the properties panel says.
+func _follow_model_reps() -> void:
+	var reps: int = doc.replications()
+	if reps == _model_reps:
+		return
+	_model_reps = reps
+	_run_reps = clampi(reps, 1, 1000)
+	_sync_sim()
+
+
 ## Refreshes everything drawn from the document after a change (scene, overlay, lists,
 ## properties, title). Cheap when the revision did not change, unless `force`.
 func after_edit(force := false) -> void:
@@ -1055,6 +1072,7 @@ func after_edit(force := false) -> void:
 		_show_properties()
 		return
 	_revision = rev
+	_follow_model_reps()
 	# Lambdas capture locals by value: the clock lives in an array.
 	var clock := [Time.get_ticks_usec()]
 	var parts := PackedStringArray()

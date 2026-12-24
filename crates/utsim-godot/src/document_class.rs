@@ -494,6 +494,12 @@ impl UtsimDocument {
         self.editor.doc.is_dirty()
     }
 
+    /// The replications of the model (`run.replications`): what Executar runs.
+    #[func]
+    fn replications(&self) -> i64 {
+        i64::from(self.editor.doc.model().run.replications)
+    }
+
     /// Changes with every edit, undo and redo: equal revisions mean the same model.
     #[func]
     fn revision(&self) -> i64 {
