@@ -6,10 +6,10 @@ seção, com a data da tag.
 
 ## [Não lançado]
 
+## [0.2.0-dev.85] - 2026-12-24
+
 ### Novo
 - UTSim 3D: prioridade na junção de esteiras. Quando dois ou mais ramos chegam na mesma esteira, o painel dela tem **Quem entra primeiro**: a ordem das ligações (como sempre foi), quem espera há mais tempo, um de cada ramo por vez, ou prioridade por ramo, com um campo para cada lugar da fila. O relatório do estudo mostra a regra (família v0.30.0).
-
-## [0.2.0-dev.85] - 2026-12-24
 
 ### Corrigido
 - UTSim 3D: o botão **Executar** roda o número de **Replicações** do modelo. Antes rodava sempre o do painel Simular, que começava em 5, e o campo do modelo não valia. O número digitado no painel Simular continua servindo para uma rodada diferente sem mudar o modelo: vale até o campo do modelo mudar ou outro modelo abrir. O guia da primeira linha ficou um passo mais curto.
